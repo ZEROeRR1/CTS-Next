@@ -664,6 +664,17 @@ class CircleToSearchAccessibilityService : AccessibilityService() {
         // (notification shade / quick settings on the status bar, the app under a strip).
         var lastScrollForwardAt = 0L
         var scrollForwardedThisGesture = false
+        val customLongPressAction = segment.gestures[GestureType.LONG_PRESS] ?: ActionType.NONE
+        val customHoldHandler = android.os.Handler(android.os.Looper.getMainLooper())
+        val customHoldSlop = android.view.ViewConfiguration.get(this).scaledTouchSlop * 1.5f
+        var holdDownX = 0f
+        var holdDownY = 0f
+        var customLongPressFired = false
+        val customHoldRunnable = Runnable {
+            if (!view.isAttachedToWindow || scrollForwardedThisGesture || customLongPressFired) return@Runnable
+            customLongPressFired = true
+            performAction(customLongPressAction, segment)
+        }
         val gestureDetector = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
             override fun onDoubleTap(e: MotionEvent): Boolean {
                 val action = segment.gestures[GestureType.DOUBLE_TAP] ?: ActionType.NONE
@@ -796,29 +807,61 @@ class CircleToSearchAccessibilityService : AccessibilityService() {
                 }
                 override fun onDoubleTapEvent(e: MotionEvent): Boolean = false
             })
+            if (customLongPressAction != ActionType.NONE) {
+                setIsLongpressEnabled(false)
+            }
         }
         
         var lastTapTime: Long = 0
         var tapCount = 0
         
         view.setOnTouchListener { _, event ->
-             if (event.action == MotionEvent.ACTION_DOWN) {
-                scrollForwardedThisGesture = false
-                val currentTime = System.currentTimeMillis()
-                if (currentTime - lastTapTime < 400) {
-                    tapCount++
-                } else {
-                    tapCount = 1
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    scrollForwardedThisGesture = false
+                    customLongPressFired = false
+                    if (customLongPressAction != ActionType.NONE) {
+                        holdDownX = event.x
+                        holdDownY = event.y
+                        customHoldHandler.removeCallbacks(customHoldRunnable)
+                        customHoldHandler.postDelayed(customHoldRunnable, 250L)
+                    }
+                    val currentTime = System.currentTimeMillis()
+                    if (currentTime - lastTapTime < 400) {
+                        tapCount++
+                    } else {
+                        tapCount = 1
+                    }
+                    lastTapTime = currentTime
+
+                    if (tapCount == 3) {
+                        val action = segment.gestures[GestureType.TRIPLE_TAP] ?: ActionType.NONE
+                        if (action != ActionType.NONE) {
+                            customHoldHandler.removeCallbacks(customHoldRunnable)
+                            performAction(action, segment)
+                            tapCount = 0
+                            return@setOnTouchListener true
+                        }
+                    }
                 }
-                lastTapTime = currentTime
-                
-                if (tapCount == 3) {
-                     val action = segment.gestures[GestureType.TRIPLE_TAP] ?: ActionType.NONE
-                     if (action != ActionType.NONE) {
-                         performAction(action, segment)
-                         tapCount = 0 
-                         return@setOnTouchListener true
-                     }
+                MotionEvent.ACTION_MOVE -> {
+                    if (customLongPressAction != ActionType.NONE && !customLongPressFired) {
+                        val dx = event.x - holdDownX
+                        val dy = event.y - holdDownY
+                        if (Math.hypot(dx.toDouble(), dy.toDouble()) > customHoldSlop) {
+                            customHoldHandler.removeCallbacks(customHoldRunnable)
+                        }
+                    }
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    customHoldHandler.removeCallbacks(customHoldRunnable)
+                    if (customLongPressFired) {
+                        customLongPressFired = false
+                        val cancelEv = MotionEvent.obtain(event).apply { action = MotionEvent.ACTION_CANCEL }
+                        gestureDetector.onTouchEvent(cancelEv)
+                        cancelEv.recycle()
+                        return@setOnTouchListener true
+                    }
                 }
             }
             gestureDetector.onTouchEvent(event)
@@ -2246,7 +2289,7 @@ class CircleToSearchAccessibilityService : AccessibilityService() {
         // Long-press stays alive while the finger drifts a little (more tolerant than
         // the system tap slop) so slight jitter doesn't kill the gesture.
         private val longPressSlop = touchSlop * 1.5f
-        private val longPressTimeoutMs = 400L
+        private val longPressTimeoutMs = 250L
         // Minimum gap between forwarded scroll segments (each one briefly makes the
         // window untouchable and dispatches a synthetic gesture).
         private val scrollForwardIntervalMs = 180L
