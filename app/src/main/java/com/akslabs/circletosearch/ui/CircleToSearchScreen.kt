@@ -84,7 +84,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.BorderOuter
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.automirrored.filled.FormatTextdirectionRToL
@@ -193,7 +192,6 @@ import androidx.webkit.WebSettingsCompat
 import com.akslabs.circletosearch.data.SearchEngine
 import com.akslabs.circletosearch.ui.components.FriendlyMessageBubble
 import com.akslabs.circletosearch.ui.components.searchWithGoogleLens
-import com.akslabs.circletosearch.ui.theme.OverlayGradientColors
 import com.akslabs.circletosearch.utils.FriendlyMessageManager
 import com.akslabs.circletosearch.utils.ImageSearchUploader
 import com.akslabs.circletosearch.utils.ImageUtils
@@ -211,10 +209,8 @@ import com.akslabs.circletosearch.utils.UIPreferences
 import com.akslabs.circletosearch.ui.components.MoreAppsBottomSheet
 import com.akslabs.circletosearch.ui.components.DonateBottomSheet
 import dev.davidv.translator.TranslatorApplication
-import dev.davidv.translator.ui.components.DetectedRegions
 import dev.davidv.translator.ui.components.ImageWordSelection
 import dev.davidv.translator.ui.components.WordSelectionOverlay
-import com.akslabs.circletosearch.ui.components.OcrHighlightOverlay
 import android.net.Uri
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
@@ -240,6 +236,10 @@ private const val TRANSLATE_TRIGGER_DELAY_MS = 400L
 
 /** Lets the Circle to Search chrome hide before the translator overlay draws. */
 private const val TRANSLATE_HIDE_DELAY_MS = 150L
+
+/** Pixel / Google Circle to Search light-blue selection accent colors. */
+private val PixelSelectionBlue = Color(0xFF4285F4)
+private val PixelSelectionBlueLight = Color(0xFF8AB4F8)
 
 /**
  * Fit (contain) mapping for a bitmap centered in a view — the app-side mirror of the
@@ -502,7 +502,6 @@ fun CircleToSearchScreen(
     val initialDesktopMode = uiPreferences.isDesktopMode() // Global default
     var desktopModeEngines by remember { mutableStateOf<Set<SearchEngine>>(if(initialDesktopMode) searchEngines.toSet() else emptySet()) }
     
-    var showGradientBorder by remember { mutableStateOf(uiPreferences.isShowGradientBorder()) }
     
     // Back gesture handler for QR sheet
     // We use a high-priority check or ensure it's at the very top of the hierarchy
@@ -561,10 +560,7 @@ fun CircleToSearchScreen(
         uiPreferences.setDarkMode(isDarkMode)
     }
     
-    LaunchedEffect(showGradientBorder) {
-        uiPreferences.setShowGradientBorder(showGradientBorder)
-    }
-    
+
     // Cache for preloaded URLs to avoid re-uploading/re-generating
     val preloadedUrls = remember { mutableMapOf<SearchEngine, String>() }
     
@@ -643,7 +639,6 @@ fun CircleToSearchScreen(
 
     // Instant OCR over the screenshot: recognized source words — tap a word to select and copy.
     var instantWords by remember(screenshot) { mutableStateOf<ImageWordSelection?>(null) }
-    var instantRegions by remember(screenshot) { mutableStateOf<DetectedRegions?>(null) }
     var pendingWordTap by remember(screenshot) { mutableStateOf<Offset?>(null) }
     var pendingWordSelectRegion by remember(screenshot) { mutableStateOf<android.graphics.Rect?>(null) }
     // A word selection in the instant-OCR overlay hides the bottom bar; tapping outside the
@@ -836,31 +831,17 @@ fun CircleToSearchScreen(
     // Re-runs when [ocrScanGeneration] bumps after the user changes OCR languages.
     LaunchedEffect(screenshot, ocrScanGeneration) {
         instantWords = null
-        instantRegions = null
         wordSelected = false
         val bmp = screenshot ?: return@LaunchedEffect
         val preScan = InstantOcrStore.stateFor(bmp)
         if (preScan == null) {
-            instantWords = InstantOcrScanner.scan(context, bmp) { instantRegions = it }?.words
+            instantWords = InstantOcrScanner.scan(context, bmp) {}?.words
         } else {
             while (!preScan.done) {
-                preScan.regions?.let { if (instantRegions !== it) instantRegions = it }
                 delay(16)
             }
-            preScan.regions?.let { instantRegions = it }
             instantWords = preScan.words
         }
-    }
-
-    // Active detected text regions: word rects once recognition completes, or detected boxes while scanning
-    val activeRegions = remember(instantRegions, instantWords) {
-        instantWords?.let { words ->
-            DetectedRegions(
-                imageWidth = words.imageWidth,
-                imageHeight = words.imageHeight,
-                boxes = words.sourceWords.map { it.bounds }
-            )
-        } ?: instantRegions
     }
 
     // The word overlay unmounts in these modes (dropping its selection) - drop ours too so
@@ -1886,15 +1867,10 @@ fun CircleToSearchScreen(
                         alpha = if (isTranslatorMode) 0f else 1f
                         compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen
                     }) {
-                        val dimAlpha = 0.08f
-                        
-                        // 1. Draw global dim
+                        val dimAlpha = 0.14f
+
+                        // 1. Draw plain neutral dim (Google Circle to Search style)
                         drawRect(Color.Black.copy(alpha = dimAlpha))
-                        drawRect(
-                            brush = Brush.verticalGradient(
-                                colors = OverlayGradientColors.map { it.copy(alpha = dimAlpha) }
-                            )
-                        )
                         
                         // 2. Clear selection area if it exists
                         if (selectionRect != null && selectionAnim.value > 0f) {
@@ -1920,29 +1896,6 @@ fun CircleToSearchScreen(
                 }
             }
 
-            // 2. Gradient Border Layer (Overlaying screenshot, clipped to rounded corners)
-            // Sibling drawn AFTER the dim/tint layer, so overlay dimness can never
-            // wash the border out — it stays at its own alpha regardless of dimAlpha.
-            if (showGradientBorder && !isTranslatorMode) {
-                androidx.compose.animation.AnimatedVisibility(
-                    visible = isUIVisible,
-                    enter = androidx.compose.animation.fadeIn(animationSpec = tween(700))
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .border(
-                                width = 2.dp,
-                                brush = Brush.verticalGradient(
-                                    colors = OverlayGradientColors.map { it.copy(alpha = 0.9f) }
-                                ),
-                                shape = deviceCornerShape
-                            )
-                            .clip(deviceCornerShape)
-                    )
-                }
-            }
-
             // 3. Drawing Canvas (Interactive Layer)
             if (!isTranslatorMode) {                Canvas(
                     modifier = Modifier.fillMaxSize()
@@ -1956,18 +1909,18 @@ fun CircleToSearchScreen(
                             }
                         }
                         
-                        // Glow
+                        // Glow (Pixel light blue)
                         drawPath(
                             path = path,
-                            brush = Brush.linearGradient(OverlayGradientColors),
-                            style = Stroke(width = 30f, cap = StrokeCap.Round, join = StrokeJoin.Round),
-                            alpha = 0.6f
+                            color = PixelSelectionBlueLight,
+                            style = Stroke(width = 24f, cap = StrokeCap.Round, join = StrokeJoin.Round),
+                            alpha = 0.55f
                         )
                         // Core
                         drawPath(
                             path = path,
                             color = Color.White,
-                            style = Stroke(width = 12f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+                            style = Stroke(width = 10f, cap = StrokeCap.Round, join = StrokeJoin.Round)
                         )
                     }
 
@@ -2039,22 +1992,31 @@ fun CircleToSearchScreen(
                         }
 
                         val bracketAlpha = progress
-                        val bracketStroke = Stroke(width = 12f, cap = StrokeCap.Round, join = StrokeJoin.Round)
-                        
-                        // Draw Brackets (Solid White)
-                        listOf(tlPath, trPath, brPath, blPath).forEach { p ->
-                            drawPath(p, Color.White, style = bracketStroke, alpha = bracketAlpha)
-                        }
-                        
-                        // Optional: Flash effect inside
-                         drawRoundRect(
-                            color = Color.White,
+                        val bracketStroke = Stroke(width = 10f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+
+                        // Light blue context fill inside selected image/region (Pixel Search style)
+                        drawRoundRect(
+                            color = PixelSelectionBlue,
                             topLeft = Offset(left, top),
                             size = Size(width, height),
                             cornerRadius = CornerRadius(cornerRadius),
-                            style = Stroke(width = 4f),
-                            alpha = (1f - progress) * 0.5f
-                         )
+                            alpha = 0.24f * progress
+                        )
+
+                        // Subtle light blue frame outline
+                        drawRoundRect(
+                            color = PixelSelectionBlueLight,
+                            topLeft = Offset(left, top),
+                            size = Size(width, height),
+                            cornerRadius = CornerRadius(cornerRadius),
+                            style = Stroke(width = 3f),
+                            alpha = 0.65f * progress
+                        )
+
+                        // Draw corner brackets in Pixel light blue
+                        listOf(tlPath, trPath, brPath, blPath).forEach { p ->
+                            drawPath(p, PixelSelectionBlueLight, style = bracketStroke, alpha = bracketAlpha)
+                        }
                     }
                 }
 
@@ -2090,18 +2052,7 @@ fun CircleToSearchScreen(
                         )
                 ) {
                     if (screenshot != null && !isEntityExtractMode) {
-                        // 1. Text scan animation and highlight overlay
-                        if (selectionRect == null) {
-                            OcrHighlightOverlay(
-                                regions = activeRegions,
-                                imageWidth = screenshot.width,
-                                imageHeight = screenshot.height,
-                                isReady = instantWords != null,
-                                modifier = Modifier.fillMaxSize(),
-                            )
-                        }
-
-                        // 2. Interactive Word Selection Layer (Touch gestures, selection pins, action bar)
+                        // Interactive Word Selection Layer (no unselected OCR boxes — plain overlay until selected)
                         val words = instantWords
                         if (words != null) {
                             WordSelectionOverlay(
@@ -2269,16 +2220,6 @@ fun CircleToSearchScreen(
                                 },
                                 onClick = {
                                     isDarkMode = !isDarkMode
-                                    showMenu = false
-                                }
-                            )
-                            androidx.compose.material3.DropdownMenuItem(
-                                text = { Text(if (showGradientBorder) stringResource(R.string.menu_hide_border) else stringResource(R.string.menu_show_border)) },
-                                leadingIcon = {
-                                    Icon(Icons.Default.BorderOuter, contentDescription = null)
-                                },
-                                onClick = {
-                                    showGradientBorder = !showGradientBorder
                                     showMenu = false
                                 }
                             )
