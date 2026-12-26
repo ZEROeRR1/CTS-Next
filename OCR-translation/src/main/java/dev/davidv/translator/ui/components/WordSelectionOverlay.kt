@@ -43,6 +43,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -486,12 +487,14 @@ fun WordSelectionOverlay(
     val view = selection ?: return@Canvas
     val t = fitTransform(size.width, size.height, imageWidth, imageHeight)
     // Pills arrive merged per line and already clamped against neighbouring lines.
-    view.pills.forEach { pill -> drawOrientedPill(pill, t, Color(0x553B82F6)) }
+    // Light blue highlight matching Google / Pixel Circle to Search selection context.
+    view.pills.forEach { pill -> drawOrientedPill(pill, t, Color(0x614285F4)) }
     // End handles: pin markers whose tip sits at the line bottom, hanging below it. The opening
     // pin points up-right (toward the selection), the closing pin up-left. The drawable's tip is
     // at its bottom-centre, so anchor and rotate about that. Divide by zoom so the pin stays a
     // constant on-screen size instead of growing with the image.
     val handleSize = 26.dp.toPx() / scale
+    val handleTint = ColorFilter.tint(Color(0xFF4285F4))
 
     fun drawHandle(
       p: Point,
@@ -501,7 +504,7 @@ fun WordSelectionOverlay(
         translate(t.mapX(p.x) - handleSize / 2f, t.mapY(p.y) - handleSize)
         rotate(degrees, pivot = Offset(handleSize / 2f, handleSize))
       }) {
-        with(handlePainter) { draw(Size(handleSize, handleSize)) }
+        with(handlePainter) { draw(Size(handleSize, handleSize), colorFilter = handleTint) }
       }
     }
     drawHandle(view.startHandle, -135f)
