@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       tag_name:
-        description: 'Release Tag (e.g. v0.8)'
+        description: 'Release Tag (e.g. v0.8.1)'
         required: true
-        default: 'v0.8'
+        default: 'v0.8.1'
 
 permissions:
   contents: write
@@ -36,7 +36,6 @@ jobs:
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          # 1. Check that all 4 secrets exist
           for var in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
             if [ -z "${!var}" ]; then
               echo "::error::Secret $var is missing or empty in Repository secrets."
@@ -44,34 +43,44 @@ jobs:
             fi
           done
 
-          # 2. Decode Base64 keystore (stripping any accidental line breaks/spaces)
+          CLEAN_STORE_PASS="$(printf '%s' "$KEYSTORE_PASSWORD" | tr -d '\r\n' | sed 's/[[:space:]]*$//')"
+          CLEAN_KEY_PASS="$(printf '%s' "$KEY_PASSWORD" | tr -d '\r\n' | sed 's/[[:space:]]*$//')"
+          CLEAN_ALIAS="$(printf '%s' "$KEY_ALIAS" | tr -d '\r\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
+
+          echo "Diagnostics (lengths only, no secrets printed):"
+          echo "  KEYSTORE_BASE64 chars: ${#KEYSTORE_BASE64}"
+          echo "  KEYSTORE_PASSWORD raw=${#KEYSTORE_PASSWORD} trimmed=${#CLEAN_STORE_PASS}"
+          echo "  KEY_PASSWORD      raw=${#KEY_PASSWORD} trimmed=${#CLEAN_KEY_PASS}"
+          echo "  KEY_ALIAS         raw=${#KEY_ALIAS} trimmed=${#CLEAN_ALIAS}"
+
           if ! printf '%s' "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > /tmp/release.keystore 2>/tmp/err.log || [ ! -s /tmp/release.keystore ]; then
             cat /tmp/err.log
-            echo "::error::KEYSTORE_BASE64 could not be decoded into a valid file."
+            echo "::error::KEYSTORE_BASE64 failed to decode into a valid keystore file."
             exit 1
           fi
 
-          # 3. Verify KEYSTORE_PASSWORD opens the keystore
-          if ! keytool -list -keystore /tmp/release.keystore -storepass:env KEYSTORE_PASSWORD >/dev/null 2>/tmp/err.log; then
+          echo "  Decoded keystore bytes: $(wc -c < /tmp/release.keystore)"
+          echo "  Decoded keystore SHA256: $(sha256sum /tmp/release.keystore | awk '{print $1}')"
+
+          export CLEAN_STORE_PASS CLEAN_KEY_PASS
+          if ! keytool -list -keystore /tmp/release.keystore -storepass:env CLEAN_STORE_PASS >/dev/null 2>/tmp/err.log; then
             cat /tmp/err.log
-            echo "::error::KEYSTORE_PASSWORD is incorrect (or KEYSTORE_BASE64 is corrupted). Check for typos, auto-caps, or trailing spaces."
+            echo "::error::KEYSTORE_PASSWORD did not unlock this keystore. Compare the SHA256 above with SIGNING_KEY.txt in Termux."
             exit 1
           fi
 
-          # 4. Verify KEY_ALIAS exists inside the keystore
-          if ! keytool -list -keystore /tmp/release.keystore -alias "$KEY_ALIAS" -storepass:env KEYSTORE_PASSWORD >/dev/null 2>/tmp/err.log; then
+          if ! keytool -list -keystore /tmp/release.keystore -alias "$CLEAN_ALIAS" -storepass:env CLEAN_STORE_PASS >/dev/null 2>/tmp/err.log; then
             cat /tmp/err.log
-            echo "::error::KEY_ALIAS does not match any entry in this keystore. Check exact spelling and lowercase/uppercase."
+            echo "::error::KEY_ALIAS not found in this keystore. Check exact spelling and lowercase/uppercase."
             exit 1
           fi
 
-          # 5. Verify KEY_PASSWORD can actually sign with the private key
           echo "ok" > /tmp/signcheck.txt
           jar cf /tmp/signcheck.jar -C /tmp signcheck.txt
           if ! jarsigner -keystore /tmp/release.keystore \
-            -storepass:env KEYSTORE_PASSWORD \
-            -keypass:env KEY_PASSWORD \
-            /tmp/signcheck.jar "$KEY_ALIAS" >/dev/null 2>/tmp/err.log; then
+            -storepass:env CLEAN_STORE_PASS \
+            -keypass:env CLEAN_KEY_PASS \
+            /tmp/signcheck.jar "$CLEAN_ALIAS" >/dev/null 2>/tmp/err.log; then
             cat /tmp/err.log
             echo "::error::KEY_PASSWORD failed to unlock the signing key. For PKCS12 keystores, KEY_PASSWORD must match KEYSTORE_PASSWORD."
             exit 1
@@ -96,10 +105,14 @@ jobs:
       - name: Build release APK
         env:
           KEYSTORE_FILE: ${{ env.KEYSTORE_FILE }}
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: ./gradlew assembleRelease
+          RAW_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          RAW_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          RAW_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          export KEYSTORE_PASSWORD="$(printf '%s' "$RAW_KEYSTORE_PASSWORD" | tr -d '\r\n' | sed 's/[[:space:]]*$//')"
+          export KEY_ALIAS="$(printf '%s' "$RAW_KEY_ALIAS" | tr -d '\r\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
+          export KEY_PASSWORD="$(printf '%s' "$RAW_KEY_PASSWORD" | tr -d '\r\n' | sed 's/[[:space:]]*$//')"
+          ./gradlew assembleRelease
 
       - name: Determine tag and release name
         id: version
@@ -109,7 +122,7 @@ jobs:
           else
             TAG_NAME="${GITHUB_REF#refs/tags/}"
           fi
-          echo "tag_name=$TAG_NAME" >> $GITHUB_OUTPUT
+          echo "tag_name=$TAG_NAME" >> "$GITHUB_OUTPUT"
 
       - name: Organize & Rename Release APK
         run: |
