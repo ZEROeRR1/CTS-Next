@@ -182,6 +182,35 @@
             </intent-filter>
         </receiver>
 
+        <!-- Embedded LSPosed module metadata for native ContextualSearchManager trigger -->
+        <meta-data
+            android:name="xposedmodule"
+            android:value="true" />
+        <meta-data
+            android:name="xposeddescription"
+            android:value="Native Circle to Search trigger (nav pill &amp; Quick Tap) with instant On/Off toggle" />
+        <meta-data
+            android:name="xposedminversion"
+            android:value="93" />
+        <meta-data
+            android:name="xposedscope"
+            android:resource="@array/xposed_scope" />
+
+        <!-- Disabled by default; toggled via PackageManager (no root needed in app) -->
+        <activity
+            android:name=".NativeContextualSearchActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:launchMode="singleInstance"
+            android:theme="@style/Theme.CircleToSearch.Transparent">
+            <intent-filter>
+                <action android:name="android.app.contextualsearch.action.LAUNCH_CONTEXTUAL_SEARCH" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
         <service
             android:name=".CircleToSearchTileService"
             android:exported="true"
