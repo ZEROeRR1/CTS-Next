@@ -204,6 +204,7 @@ import com.akslabs.circletosearch.utils.QrResultWithBounds
 import dev.davidv.translator.languageNameComparator
 import dev.davidv.translator.localizedName
 import com.akslabs.circletosearch.utils.QrScanner
+import com.akslabs.circletosearch.utils.SmartImageDetector
 import com.akslabs.circletosearch.ui.qrResultShortLabel
 import com.akslabs.circletosearch.utils.UIPreferences
 import com.akslabs.circletosearch.ui.components.MoreAppsBottomSheet
@@ -648,6 +649,30 @@ fun CircleToSearchScreen(
     // Bumped to force the word overlay to drop its selection — text selection and a drawn
     // circle are mutually exclusive, so completing a circle clears any active selection.
     var wordSelectionClearSignal by remember { mutableStateOf(0) }
+    val appPrefs = remember(context) {
+        context.getSharedPreferences("app_prefs", android.content.Context.MODE_PRIVATE)
+    }
+    var smartImageButtonEnabled by remember {
+        mutableStateOf(appPrefs.getBoolean("smart_image_tap_crop_enabled", true))
+    }
+    androidx.compose.runtime.DisposableEffect(appPrefs) {
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { prefs, key ->
+            if (key == "smart_image_tap_crop_enabled") {
+                smartImageButtonEnabled = prefs.getBoolean("smart_image_tap_crop_enabled", true)
+            }
+        }
+        appPrefs.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { appPrefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+    var isSmartImagePickMode by remember(screenshot) { mutableStateOf(false) }
+    var smartImageTapJob by remember(screenshot) { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+
+    LaunchedEffect(smartImageButtonEnabled) {
+        if (!smartImageButtonEnabled) {
+            isSmartImagePickMode = false
+            smartImageTapJob?.cancel()
+        }
+    }
 
     // Circle-draw gesture handlers, shared by the drag-detector wrapper above the drawing
     // layer (see "Circle-draw gestures" below). Plain drags draw; handle grabs and taps are
@@ -673,6 +698,8 @@ fun CircleToSearchScreen(
         }
 
         // Clear previous state if starting new draw
+        smartImageTapJob?.cancel()
+        isSmartImagePickMode = false
         isTextSearchMode = false
         pendingWordTap = null
         currentPathPoints.clear()
@@ -779,8 +806,55 @@ fun CircleToSearchScreen(
         }
     }
 
+    fun handleSmartImagePickTap(offset: Offset) {
+        val bmp = screenshot ?: return
+        val defaultW = context.resources.displayMetrics.widthPixels
+        val defaultH = context.resources.displayMetrics.heightPixels
+        val viewW = if (canvasSizePx.width > 0) canvasSizePx.width else bmp.width.takeIf { it > 0 } ?: defaultW
+        val viewH = if (canvasSizePx.height > 0) canvasSizePx.height else bmp.height.takeIf { it > 0 } ?: defaultH
+        val t = fitMapping(viewW.toFloat(), viewH.toFloat(), bmp.width.toFloat(), bmp.height.toFloat())
+        val bmpX = t.unmapX(offset.x)
+        val bmpY = t.unmapY(offset.y)
+        if (bmpX < 0f || bmpX >= bmp.width || bmpY < 0f || bmpY >= bmp.height) return
+
+        smartImageTapJob?.cancel()
+        smartImageTapJob = scope.launch {
+            val detected = withContext(Dispatchers.Default) {
+                SmartImageDetector.detectImageAt(bmp, bmpX, bmpY)
+            }
+            if (detected != null) {
+                val screenRect = android.graphics.Rect(
+                    (t.offsetX + detected.left * t.scale).toInt().coerceIn(0, viewW),
+                    (t.offsetY + detected.top * t.scale).toInt().coerceIn(0, viewH),
+                    (t.offsetX + detected.right * t.scale).toInt().coerceIn(0, viewW),
+                    (t.offsetY + detected.bottom * t.scale).toInt().coerceIn(0, viewH),
+                )
+                isSmartImagePickMode = false
+                pendingWordTap = null
+                isTextSearchMode = false
+                if (wordSelected) wordSelectionClearSignal++
+                haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                selectionRect = screenRect
+                selectedBitmap = ImageUtils.cropBitmap(bmp, detected)
+                selectionAnim.snapTo(0f)
+                selectionAnim.animateTo(1f, tween(180))
+                if (visualSearchMode == VisualSearchMode.INSTANT) {
+                    isSearching = true
+                }
+            } else {
+                android.widget.Toast.makeText(
+                    context,
+                    "No image detected there — tap inside a photo",
+                    android.widget.Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+    }
+
     // Lifecycle reset: When screenshot changes, reset selection and modes
     LaunchedEffect(screenshot) {
+        smartImageTapJob?.cancel()
+        isSmartImagePickMode = false
         if (screenshot != null) {
             selectionRect = null
             selectedBitmap = null
@@ -849,7 +923,11 @@ fun CircleToSearchScreen(
     // The word overlay unmounts in these modes (dropping its selection) - drop ours too so
     // the bottom bar doesn't stay hidden after leaving them.
     LaunchedEffect(isEntityExtractMode, isTranslatorMode) {
-        if (isEntityExtractMode || isTranslatorMode) wordSelected = false
+        if (isEntityExtractMode || isTranslatorMode) {
+            wordSelected = false
+            isSmartImagePickMode = false
+            smartImageTapJob?.cancel()
+        }
     }
 
     fun copyWebText(text: String) {
@@ -1441,6 +1519,11 @@ fun CircleToSearchScreen(
 
     // Back Handler Logic
     BackHandler(enabled = true) {
+        if (isSmartImagePickMode) {
+            isSmartImagePickMode = false
+            smartImageTapJob?.cancel()
+            return@BackHandler
+        }
         if (isTranslatorMode) {
             val service = CircleToSearchAccessibilityService.instance
             if (service != null) {
@@ -2316,7 +2399,7 @@ fun CircleToSearchScreen(
                             .fillMaxWidth()
                             .padding(horizontal = 10.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(if (smartImageButtonEnabled) 6.dp else 8.dp)
                     ) {
                         // ── Translate Button (Circle) ─────────────────────────────────
                         Box(
@@ -2419,7 +2502,7 @@ fun CircleToSearchScreen(
                                 )
                                 Spacer(modifier = Modifier.width(10.dp))
                                 Text(
-                                    text = "Circle or tap to search",
+                                    text = if (isSmartImagePickMode) "Tap an image to crop" else "Circle or tap to search",
                                     style = MaterialTheme.typography.bodyMedium.copy(
                                         fontWeight = FontWeight.Normal,
                                         fontSize = 13.5.sp
@@ -2428,6 +2511,46 @@ fun CircleToSearchScreen(
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+
+                        // ── On-Demand Tap-to-Crop Image Button (toggled in Triggers) ─
+                        if (smartImageButtonEnabled) {
+                            FilledTonalIconButton(
+                                onClick = {
+                                    haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                                    val next = !isSmartImagePickMode
+                                    isSmartImagePickMode = next
+                                    if (next) {
+                                        isEntityExtractMode = false
+                                        selectionRect = null
+                                        selectedBitmap = null
+                                        currentPathPoints.clear()
+                                        if (wordSelected) wordSelectionClearSignal++
+                                        scope.launch { selectionAnim.snapTo(0f) }
+                                    } else {
+                                        smartImageTapJob?.cancel()
+                                    }
+                                },
+                                modifier = Modifier.size(44.dp),
+                                colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                    containerColor = if (isSmartImagePickMode) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.surfaceContainer
+                                    },
+                                    contentColor = if (isSmartImagePickMode) {
+                                        MaterialTheme.colorScheme.onPrimary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface
+                                    }
+                                )
+                            ) {
+                                Icon(
+                                    Icons.Default.Image,
+                                    contentDescription = "Tap an image to crop",
+                                    modifier = Modifier.size(21.dp)
                                 )
                             }
                         }
@@ -2624,6 +2747,22 @@ fun CircleToSearchScreen(
                         }
                     }
                 }
+            }
+
+            // On-Demand Tap-to-Crop Image capture layer (active ONLY when user arms the image button).
+            // Sits above WordSelectionOverlay (0f) so tapping text inside a thumbnail still crops the image,
+            // and below Top/Bottom bars (2000f) so tapping the button again or Close exits cleanly.
+            if (isSmartImagePickMode && screenshot != null && !isTranslatorMode && !isEntityExtractMode) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .zIndex(1900f)
+                        .pointerInput(screenshot) {
+                            detectTapGestures { offset ->
+                                handleSmartImagePickTap(offset)
+                            }
+                        }
+                )
             }
 
             // Phase 44: Smart Entity Extractor Exit Overlay (Full Screen tap capture)
