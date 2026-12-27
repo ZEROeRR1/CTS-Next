@@ -37,6 +37,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 class OverlayActivity : ComponentActivity() {
+
+    companion object {
+        @Volatile
+        var skipNextCacheClear: Boolean = false
+    }
     
     private val screenshotBitmap = androidx.compose.runtime.mutableStateOf<android.graphics.Bitmap?>(null)
     private val searchModeOverride = androidx.compose.runtime.mutableStateOf<Boolean?>(null)
@@ -186,10 +191,15 @@ class OverlayActivity : ComponentActivity() {
         if (isFinishing) {
             com.akslabs.circletosearch.data.BitmapRepository.clear()
             com.akslabs.circletosearch.utils.InstantOcrStore.clear()
-            val appCtx = applicationContext
-            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
-                runCatching {
-                    com.akslabs.circletosearch.utils.StorageUtils.clearAppCache(appCtx)
+            if (skipNextCacheClear) {
+                // Keep copied clipboard image FileProvider URI valid after closing overlay.
+                skipNextCacheClear = false
+            } else {
+                val appCtx = applicationContext
+                kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                    runCatching {
+                        com.akslabs.circletosearch.utils.StorageUtils.clearAppCache(appCtx)
+                    }
                 }
             }
         }
