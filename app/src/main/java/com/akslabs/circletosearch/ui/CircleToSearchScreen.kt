@@ -2639,9 +2639,8 @@ fun CircleToSearchScreen(
                 )
             }
 
-            // 4. Selection Actions (Share/Save/Pin) - in-window toolbar styled like the
-            // system text-selection toolbar. Drawn inside the scaffold content so the
-            // bottom sheet always covers it (lower z than the sheet).
+            // 4. Selection Actions (Copy text / Select text + Copy image / Share / Save / Pin / Search)
+            // Drawn inside the scaffold content so the bottom sheet always covers it (lower z than the sheet).
             if (selectionRect != null && selectionAnim.value == 1f && !isTranslatorMode) {
                 val rect = selectionRect!!
                 val density = androidx.compose.ui.platform.LocalDensity.current
@@ -2655,6 +2654,41 @@ fun CircleToSearchScreen(
                 val rightDp = with(density) { rightPx.toDp() }
                 val bottomDp = with(density) { bottomPx.toDp() }
 
+                val selectionBitmapRect = remember(rect, screenshot, canvasSizePx) {
+                    val bmp = screenshot ?: return@remember null
+                    val viewW = if (canvasSizePx.width > 0) canvasSizePx.width else bmp.width
+                    val viewH = if (canvasSizePx.height > 0) canvasSizePx.height else bmp.height
+                    val t = fitMapping(viewW.toFloat(), viewH.toFloat(), bmp.width.toFloat(), bmp.height.toFloat())
+                    fitCrop(rect, t, bmp.width, bmp.height)
+                }
+
+                val selectedRegionText = remember(selectionBitmapRect, instantWords) {
+                    val region = selectionBitmapRect ?: return@remember ""
+                    val words = instantWords?.sourceWords ?: return@remember ""
+                    if (words.isEmpty()) return@remember ""
+                    var matched = words.filter { w ->
+                        val b = w.bounds
+                        b.cx >= region.left && b.cx <= region.right &&
+                            b.cy >= region.top && b.cy <= region.bottom
+                    }
+                    if (matched.isEmpty()) {
+                        matched = words.filter { w ->
+                            val b = w.bounds
+                            val l = b.cx - b.width / 2f
+                            val r = b.cx + b.width / 2f
+                            val tp = b.cy - b.height / 2f
+                            val btm = b.cy + b.height / 2f
+                            r >= region.left && l <= region.right && btm >= region.top && tp <= region.bottom
+                        }
+                    }
+                    if (matched.isEmpty()) ""
+                    else matched
+                        .groupBy { it.lineIndex }
+                        .values
+                        .joinToString("\n") { lineWords -> lineWords.joinToString(" ") { it.text } }
+                        .trim()
+                }
+
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -2663,141 +2697,306 @@ fun CircleToSearchScreen(
                     val screenWidth = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp
                     val screenHeight = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp
                     val centerX = (leftDp + rightDp) / 2
-                    val toolbarWidth = if (visualSearchMode == VisualSearchMode.ASK && !isSearching) 360.dp else 320.dp
+                    val hasSelectionText = selectedRegionText.isNotEmpty()
+                    val toolbarWidth = (screenWidth - 16.dp).coerceAtMost(
+                        if (visualSearchMode == VisualSearchMode.ASK && !isSearching) 388.dp else 340.dp
+                    )
+                    val estimatedHeight = if (hasSelectionText) 102.dp else 50.dp
+                    val aboveY = topDp - estimatedHeight - 12.dp
+                    val belowY = bottomDp + 12.dp
+                    val toolbarY = when {
+                        aboveY >= 24.dp -> aboveY
+                        belowY + estimatedHeight <= screenHeight - 88.dp -> belowY
+                        else -> aboveY.coerceIn(16.dp, (screenHeight - estimatedHeight - 88.dp).coerceAtLeast(16.dp))
+                    }
+
                     Box(
                         modifier = Modifier
                             .offset(
-                                x = (centerX - toolbarWidth / 2).coerceIn(0.dp, (screenWidth - toolbarWidth).coerceAtLeast(0.dp)),
-                                y = if (topPx > 200f) (topDp - 72.dp).coerceAtLeast(16.dp) else (bottomDp + 16.dp).coerceAtMost(screenHeight - 80.dp)
+                                x = (centerX - toolbarWidth / 2).coerceIn(8.dp, (screenWidth - toolbarWidth - 8.dp).coerceAtLeast(0.dp)),
+                                y = toolbarY
                             )
-                            .widthIn(max = toolbarWidth),
+                            .width(toolbarWidth),
                         contentAlignment = Alignment.Center
                     ) {
-                        androidx.compose.material3.Surface(
-                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            shape = CircleShape,
-                            tonalElevation = 4.dp,
-                            shadowElevation = 8.dp
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                // SHARE
-                                androidx.compose.material3.FilledTonalButton(
-                                    onClick = {
-                                        if (selectedBitmap != null) {
-                                            scope.launch {
-                                                try {
-                                                    val fileName = "selection_${java.util.UUID.randomUUID()}.png"
-                                                    val path = ImageUtils.saveBitmap(context, selectedBitmap!!, fileName)
-                                                    val file = java.io.File(path)
-                                                    val uri = androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
-                                                    val shareIntent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
-                                                        type = "image/png"
-                                                        putExtra(android.content.Intent.EXTRA_STREAM, uri)
-                                                        clipData = android.content.ClipData.newRawUri("Selection", uri)
-                                                        addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                                        addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                            // Top pill: Text actions when OCR detects text inside any drawn shape
+                            if (hasSelectionText && selectionBitmapRect != null) {
+                                androidx.compose.material3.Surface(
+                                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    shape = CircleShape,
+                                    tonalElevation = 4.dp,
+                                    shadowElevation = 8.dp
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        // COPY TEXT
+                                        androidx.compose.material3.FilledTonalButton(
+                                            onClick = {
+                                                val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                                                clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Selection", selectedRegionText))
+                                                haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                                                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+                                                    android.widget.Toast.makeText(context, "Text copied", android.widget.Toast.LENGTH_SHORT).show()
+                                                }
+                                            },
+                                            modifier = Modifier.height(44.dp),
+                                            shape = CircleShape,
+                                            colors = androidx.compose.material3.ButtonDefaults.filledTonalButtonColors(
+                                                containerColor = Color.Transparent,
+                                                contentColor = MaterialTheme.colorScheme.onSurface
+                                            ),
+                                            elevation = null,
+                                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp)
+                                        ) {
+                                            Icon(
+                                                Icons.Default.ContentCopy,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Text(
+                                                "Copy text",
+                                                maxLines = 1,
+                                                softWrap = false,
+                                                style = MaterialTheme.typography.labelLarge.copy(
+                                                    fontWeight = androidx.compose.ui.text.font.FontWeight.Medium
+                                                )
+                                            )
+                                        }
+
+                                        // SELECT TEXT (Google CTS style: switch box to word selection handles)
+                                        androidx.compose.material3.FilledTonalButton(
+                                            onClick = {
+                                                haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                                                selectionRect = null
+                                                selectedBitmap = null
+                                                pendingWordSelectRegion = selectionBitmapRect
+                                            },
+                                            modifier = Modifier.height(44.dp),
+                                            shape = CircleShape,
+                                            colors = androidx.compose.material3.ButtonDefaults.filledTonalButtonColors(
+                                                containerColor = Color.Transparent,
+                                                contentColor = MaterialTheme.colorScheme.onSurface
+                                            ),
+                                            elevation = null,
+                                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp)
+                                        ) {
+                                            Icon(
+                                                Icons.Default.TextFields,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Text(
+                                                "Select text",
+                                                maxLines = 1,
+                                                softWrap = false,
+                                                style = MaterialTheme.typography.labelLarge.copy(
+                                                    fontWeight = androidx.compose.ui.text.font.FontWeight.Medium
+                                                )
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            // Main pill: Image actions (Copy image / Share / Save / Pin / Search)
+                            androidx.compose.material3.Surface(
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                shape = CircleShape,
+                                tonalElevation = 4.dp,
+                                shadowElevation = 8.dp
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.horizontalScroll(rememberScrollState())
+                                ) {
+                                    // COPY IMAGE
+                                    androidx.compose.material3.FilledTonalButton(
+                                        onClick = {
+                                            val bmpToCopy = selectedBitmap
+                                            if (bmpToCopy != null) {
+                                                scope.launch {
+                                                    try {
+                                                        val uri = withContext(Dispatchers.IO) {
+                                                            val fileName = "clipboard_selection_${System.currentTimeMillis()}.png"
+                                                            val path = ImageUtils.saveBitmap(context, bmpToCopy, fileName)
+                                                            val file = java.io.File(path)
+                                                            file.parentFile?.listFiles()?.forEach { sibling ->
+                                                                if (sibling.name.startsWith("clipboard_selection_") && sibling.name != file.name) {
+                                                                    runCatching { sibling.delete() }
+                                                                }
+                                                            }
+                                                            androidx.core.content.FileProvider.getUriForFile(
+                                                                context,
+                                                                "${context.packageName}.fileprovider",
+                                                                file
+                                                            )
+                                                        }
+                                                        com.akslabs.circletosearch.OverlayActivity.skipNextCacheClear = true
+                                                        val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                                                        val clip = android.content.ClipData.newUri(context.contentResolver, "Image", uri)
+                                                        clipboard.setPrimaryClip(clip)
+                                                        haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                                                        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+                                                            android.widget.Toast.makeText(context, "Image copied", android.widget.Toast.LENGTH_SHORT).show()
+                                                        }
+                                                    } catch (e: Exception) {
+                                                        android.util.Log.e("CircleToSearch", "Failed to copy image", e)
+                                                        android.widget.Toast.makeText(context, "Failed to copy image", android.widget.Toast.LENGTH_SHORT).show()
                                                     }
-                                                    context.startActivity(android.content.Intent.createChooser(shareIntent, context.getString(R.string.share_chooser_title)).apply {
-                                                        addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-                                                    })
-                                                } catch (e: Exception) {
-                                                    android.util.Log.e("CircleToSearch", "Failed to share selection", e)
                                                 }
                                             }
-                                        }
-                                    },
-                                    modifier = Modifier.height(48.dp),
-                                    shape = CircleShape,
-                                    colors = androidx.compose.material3.ButtonDefaults.filledTonalButtonColors(
-                                        containerColor = Color.Transparent,
-                                        contentColor = MaterialTheme.colorScheme.onSurface
-                                    ),
-                                    elevation = null,
-                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp)
-                                ) {
-                                    Text(
-                                        stringResource(R.string.label_share),
-                                        style = MaterialTheme.typography.labelLarge.copy(
-                                            fontWeight = androidx.compose.ui.text.font.FontWeight.Normal
-                                        )
-                                    )
-                                }
-
-                                // SAVE
-                                androidx.compose.material3.FilledTonalButton(
-                                    onClick = {
-                                        if (selectedBitmap != null) {
-                                            val success = ImageUtils.saveToGallery(context, selectedBitmap!!)
-                                            if (success) {
-                                                haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
-                                                android.widget.Toast.makeText(context, context.getString(R.string.toast_saved_to_gallery), android.widget.Toast.LENGTH_SHORT).show()
-                                            } else {
-                                                android.widget.Toast.makeText(context, context.getString(R.string.toast_failed_to_save), android.widget.Toast.LENGTH_SHORT).show()
-                                            }
-                                        }
-                                    },
-                                    modifier = Modifier.height(48.dp),
-                                    shape = CircleShape,
-                                    colors = androidx.compose.material3.ButtonDefaults.filledTonalButtonColors(
-                                        containerColor = Color.Transparent,
-                                        contentColor = MaterialTheme.colorScheme.onSurface
-                                    ),
-                                    elevation = null,
-                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp)
-                                ) {
-                                    Text(
-                                        stringResource(R.string.save),
-                                        style = MaterialTheme.typography.labelLarge.copy(
-                                            fontWeight = androidx.compose.ui.text.font.FontWeight.Normal
-                                        )
-                                    )
-                                }
-
-                                // PIN
-                                androidx.compose.material3.FilledTonalButton(
-                                    onClick = {
-                                        if (selectedBitmap != null && selectionRect != null) {
-                                            val pinned = CircleToSearchAccessibilityService.pinArea(selectedBitmap!!, selectionRect!!)
-                                            if (pinned) {
-                                                (context as? android.app.Activity)?.finish()
-                                            } else {
-                                                android.widget.Toast.makeText(context, context.getString(R.string.toast_accessibility_permission_needed), android.widget.Toast.LENGTH_LONG).show()
-                                            }
-                                        }
-                                    },
-                                    modifier = Modifier.height(48.dp),
-                                    shape = CircleShape,
-                                    colors = androidx.compose.material3.ButtonDefaults.filledTonalButtonColors(
-                                        containerColor = Color.Transparent,
-                                        contentColor = MaterialTheme.colorScheme.onSurface
-                                    ),
-                                    elevation = null,
-                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp)
-                                ) {
-                                    Text(
-                                        stringResource(R.string.pin),
-                                        style = MaterialTheme.typography.labelLarge.copy(
-                                            fontWeight = androidx.compose.ui.text.font.FontWeight.Normal
-                                        )
-                                    )
-                                }
-
-                                if (visualSearchMode == VisualSearchMode.ASK && !isSearching) {
-                                    androidx.compose.material3.Button(
-                                        onClick = {
-                                            haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
-                                            isSearching = true
                                         },
-                                        modifier = Modifier
-                                            .height(40.dp)
-                                            .padding(end = 4.dp),
+                                        modifier = Modifier.height(48.dp),
                                         shape = CircleShape,
-                                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp)
+                                        colors = androidx.compose.material3.ButtonDefaults.filledTonalButtonColors(
+                                            containerColor = Color.Transparent,
+                                            contentColor = MaterialTheme.colorScheme.onSurface
+                                        ),
+                                        elevation = null,
+                                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp)
                                     ) {
                                         Text(
-                                            stringResource(R.string.action_search_selection),
-                                            style = MaterialTheme.typography.labelLarge
+                                            "Copy image",
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            style = MaterialTheme.typography.labelLarge.copy(
+                                                fontWeight = androidx.compose.ui.text.font.FontWeight.Normal
+                                            )
                                         )
+                                    }
+
+                                    // SHARE
+                                    androidx.compose.material3.FilledTonalButton(
+                                        onClick = {
+                                            if (selectedBitmap != null) {
+                                                scope.launch {
+                                                    try {
+                                                        val fileName = "selection_${java.util.UUID.randomUUID()}.png"
+                                                        val path = ImageUtils.saveBitmap(context, selectedBitmap!!, fileName)
+                                                        val file = java.io.File(path)
+                                                        val uri = androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+                                                        val shareIntent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                                                            type = "image/png"
+                                                            putExtra(android.content.Intent.EXTRA_STREAM, uri)
+                                                            clipData = android.content.ClipData.newRawUri("Selection", uri)
+                                                            addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                                            addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                                                        }
+                                                        context.startActivity(android.content.Intent.createChooser(shareIntent, context.getString(R.string.share_chooser_title)).apply {
+                                                            addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                                                        })
+                                                    } catch (e: Exception) {
+                                                        android.util.Log.e("CircleToSearch", "Failed to share selection", e)
+                                                    }
+                                                }
+                                            }
+                                        },
+                                        modifier = Modifier.height(48.dp),
+                                        shape = CircleShape,
+                                        colors = androidx.compose.material3.ButtonDefaults.filledTonalButtonColors(
+                                            containerColor = Color.Transparent,
+                                            contentColor = MaterialTheme.colorScheme.onSurface
+                                        ),
+                                        elevation = null,
+                                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp)
+                                    ) {
+                                        Text(
+                                            stringResource(R.string.label_share),
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            style = MaterialTheme.typography.labelLarge.copy(
+                                                fontWeight = androidx.compose.ui.text.font.FontWeight.Normal
+                                            )
+                                        )
+                                    }
+
+                                    // SAVE
+                                    androidx.compose.material3.FilledTonalButton(
+                                        onClick = {
+                                            if (selectedBitmap != null) {
+                                                val success = ImageUtils.saveToGallery(context, selectedBitmap!!)
+                                                if (success) {
+                                                    haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                                                    android.widget.Toast.makeText(context, context.getString(R.string.toast_saved_to_gallery), android.widget.Toast.LENGTH_SHORT).show()
+                                                } else {
+                                                    android.widget.Toast.makeText(context, context.getString(R.string.toast_failed_to_save), android.widget.Toast.LENGTH_SHORT).show()
+                                                }
+                                            }
+                                        },
+                                        modifier = Modifier.height(48.dp),
+                                        shape = CircleShape,
+                                        colors = androidx.compose.material3.ButtonDefaults.filledTonalButtonColors(
+                                            containerColor = Color.Transparent,
+                                            contentColor = MaterialTheme.colorScheme.onSurface
+                                        ),
+                                        elevation = null,
+                                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp)
+                                    ) {
+                                        Text(
+                                            stringResource(R.string.save),
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            style = MaterialTheme.typography.labelLarge.copy(
+                                                fontWeight = androidx.compose.ui.text.font.FontWeight.Normal
+                                            )
+                                        )
+                                    }
+
+                                    // PIN
+                                    androidx.compose.material3.FilledTonalButton(
+                                        onClick = {
+                                            if (selectedBitmap != null && selectionRect != null) {
+                                                val pinned = CircleToSearchAccessibilityService.pinArea(selectedBitmap!!, selectionRect!!)
+                                                if (pinned) {
+                                                    (context as? android.app.Activity)?.finish()
+                                                } else {
+                                                    android.widget.Toast.makeText(context, context.getString(R.string.toast_accessibility_permission_needed), android.widget.Toast.LENGTH_LONG).show()
+                                                }
+                                            }
+                                        },
+                                        modifier = Modifier.height(48.dp),
+                                        shape = CircleShape,
+                                        colors = androidx.compose.material3.ButtonDefaults.filledTonalButtonColors(
+                                            containerColor = Color.Transparent,
+                                            contentColor = MaterialTheme.colorScheme.onSurface
+                                        ),
+                                        elevation = null,
+                                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp)
+                                    ) {
+                                        Text(
+                                            stringResource(R.string.pin),
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            style = MaterialTheme.typography.labelLarge.copy(
+                                                fontWeight = androidx.compose.ui.text.font.FontWeight.Normal
+                                            )
+                                        )
+                                    }
+
+                                    if (visualSearchMode == VisualSearchMode.ASK && !isSearching) {
+                                        androidx.compose.material3.Button(
+                                            onClick = {
+                                                haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                                                isSearching = true
+                                            },
+                                            modifier = Modifier
+                                                .height(40.dp)
+                                                .padding(end = 4.dp),
+                                            shape = CircleShape,
+                                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp)
+                                        ) {
+                                            Text(
+                                                stringResource(R.string.action_search_selection),
+                                                maxLines = 1,
+                                                softWrap = false,
+                                                style = MaterialTheme.typography.labelLarge
+                                            )
+                                        }
                                     }
                                 }
                             }
