@@ -53,18 +53,7 @@ class OverlayActivity : ComponentActivity() {
             android.webkit.WebView.setWebContentsDebuggingEnabled(true)
         }
 
-        // Fresh Google/Lens cookie jar each session: Google cookies accumulated
-        // across challenged/failed sessions may be trust-flagged, which breaks
-        // Lens ("image not associated with your account"). We expire only Google
-        // domains so cookies for other engines (e.g. TinEye clearance cookies)
-        // are preserved across sessions.
-        try {
-            clearGoogleCookies(android.webkit.CookieManager.getInstance())
-            android.util.Log.d("LensDiag", "GOOGLE_COOKIES_CLEARED")
-        } catch (e: Exception) {
-            android.util.Log.e("LensDiag", "cookie clear failed: $e")
-        }
-        
+
         // Ensure the activity can receive touches and focus properly
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL)
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN)
@@ -123,6 +112,17 @@ class OverlayActivity : ComponentActivity() {
         // the bridge's container), detaching the translate chrome from the window.
         translateBridge = AssistantTranslateOverlayBridge(this).also { it.start() }
         AssistantTranslateOverlay.attach(translateBridge!!)
+
+        // Fresh Google/Lens cookie jar each session: run off the main thread after
+        // setContent so CookieManager initialization and flush() never block launch.
+        lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            try {
+                clearGoogleCookies(android.webkit.CookieManager.getInstance())
+                android.util.Log.d("LensDiag", "GOOGLE_COOKIES_CLEARED")
+            } catch (e: Exception) {
+                android.util.Log.e("LensDiag", "cookie clear failed: $e")
+            }
+        }
     }
 
 
@@ -184,9 +184,14 @@ class OverlayActivity : ComponentActivity() {
         }
         translateBridge = null
         if (isFinishing) {
-             com.akslabs.circletosearch.data.BitmapRepository.clear()
-             com.akslabs.circletosearch.utils.InstantOcrStore.clear()
-             com.akslabs.circletosearch.utils.StorageUtils.clearAppCache(this)
+            com.akslabs.circletosearch.data.BitmapRepository.clear()
+            com.akslabs.circletosearch.utils.InstantOcrStore.clear()
+            val appCtx = applicationContext
+            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                runCatching {
+                    com.akslabs.circletosearch.utils.StorageUtils.clearAppCache(appCtx)
+                }
+            }
         }
     }
 }
