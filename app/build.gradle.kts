@@ -61,7 +61,8 @@ android {
             isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
-                "proguard-rules.pro"
+                "proguard-rules.pro",
+                "proguard-xposed.pro"
             )
             signingConfig = signingConfigs
                 .getByName("release")
@@ -73,7 +74,8 @@ android {
             isShrinkResources = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
-                "proguard-rules.pro"
+                "proguard-rules.pro",
+                "proguard-xposed.pro"
             )
         }
     }
@@ -133,4 +135,5 @@ dependencies {
     implementation("androidx.webkit:webkit:1.9.0")
     implementation("com.google.code.gson:gson:2.10.1")
     implementation("com.google.zxing:core:3.5.4")
+    compileOnly("de.robv.android.xposed:api:82")
 }
