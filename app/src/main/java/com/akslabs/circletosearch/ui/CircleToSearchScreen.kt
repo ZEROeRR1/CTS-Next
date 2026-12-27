@@ -829,7 +829,7 @@ fun CircleToSearchScreen(
                     (t.offsetX + detected.right * t.scale).toInt().coerceIn(0, viewW),
                     (t.offsetY + detected.bottom * t.scale).toInt().coerceIn(0, viewH),
                 )
-                isSmartImagePickMode = false
+                // Keep isSmartImagePickMode sticky for the session until manually toggled off, Back, or new drag.
                 pendingWordTap = null
                 isTextSearchMode = false
                 if (wordSelected) wordSelectionClearSignal++
