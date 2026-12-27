@@ -761,7 +761,7 @@ fun CircleToSearchScreen(
                     val t = fitMapping(viewW.toFloat(), viewH.toFloat(), bmp.width.toFloat(), bmp.height.toFloat())
                     selectedBitmap = ImageUtils.cropBitmap(bmp, fitCrop(rect, t, bmp.width, bmp.height))
                     scope.launch {
-                        selectionAnim.animateTo(1f, tween(600))
+                        selectionAnim.animateTo(1f, tween(180))
                         if (visualSearchMode == VisualSearchMode.INSTANT) {
                             isSearching = true
                         }
@@ -808,13 +808,14 @@ fun CircleToSearchScreen(
     // Gradient Animation
     val alphaAnim by animateFloatAsState(
         targetValue = if (screenshot != null) 1f else 0f,
-        animationSpec = tween(1000), label = "alpha"
+        animationSpec = tween(200), label = "alpha"
     )
 
     // Auto-scan entire screenshot for QR codes when it arrives
     LaunchedEffect(screenshot) {
         android.util.Log.d("CircleToSearch", "Auto-scan Effect: screenshot=${screenshot != null}")
         if (screenshot != null) {
+            delay(200)
             val found = withContext(Dispatchers.Default) {
                 android.util.Log.d("CircleToSearch", "Auto-scan starting...")
                 val res = QrScanner.scanBitmapAll(screenshot!!)
@@ -2089,7 +2090,7 @@ fun CircleToSearchScreen(
                 visible = isUIVisible && !isEntityExtractMode && !isTranslatorMode,
                 enter = androidx.compose.animation.slideInVertically(
                     initialOffsetY = { -it }, // Commence au-dessus de l'écran (-100%)
-                    animationSpec = tween(500, easing = androidx.compose.animation.core.FastOutSlowInEasing)
+                    animationSpec = tween(120, easing = androidx.compose.animation.core.FastOutSlowInEasing)
                 ),
                 modifier = Modifier.align(Alignment.TopCenter).zIndex(2000f)
             ) {
@@ -2291,8 +2292,8 @@ fun CircleToSearchScreen(
                 visible = isUIVisible && !isEntityExtractMode && !isTranslatorMode && !wordSelected,
                 enter = slideInVertically(
                     initialOffsetY = { it },
-                    animationSpec = tween(300, easing = androidx.compose.animation.core.CubicBezierEasing(0f, 0f, 0.2f, 1f))
-                ) + fadeIn(animationSpec = tween(300)),
+                    animationSpec = tween(120, easing = androidx.compose.animation.core.CubicBezierEasing(0f, 0f, 0.2f, 1f))
+                ) + fadeIn(animationSpec = tween(120)),
                 exit = slideOutVertically(
                     targetOffsetY = { it },
                     animationSpec = tween(200, easing = androidx.compose.animation.core.CubicBezierEasing(0.4f, 0f, 1f, 1f))
@@ -2387,7 +2388,7 @@ fun CircleToSearchScreen(
                                             selectedBitmap = bmp
                                             scope.launch {
                                                 selectionAnim.snapTo(0f)
-                                                selectionAnim.animateTo(1f, tween(600))
+                                                selectionAnim.animateTo(1f, tween(180))
                                                 isSearching = true
                                             }
                                         } else {
@@ -2567,7 +2568,7 @@ fun CircleToSearchScreen(
                                             currentPathPoints.clear()
                                             scope.launch {
                                                 selectionAnim.snapTo(0f)
-                                                selectionAnim.animateTo(1f, tween(600))
+                                                selectionAnim.animateTo(1f, tween(180))
                                                 selectedBitmap = screenshot
                                                 if (visualSearchMode == VisualSearchMode.INSTANT) {
                                                     isSearching = true
