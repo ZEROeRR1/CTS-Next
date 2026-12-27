@@ -18,6 +18,7 @@ import androidx.compose.material.icons.automirrored.filled.VolumeDown
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Assistant
+import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.OpenInNew
@@ -86,6 +87,9 @@ fun TriggersScreen(
     var nativeOverrideEnabled by remember {
         mutableStateOf(NativeTriggerController.isNativeOverrideEnabled(context))
     }
+    var smartImageCropEnabled by remember {
+        mutableStateOf(appPrefs.getBoolean("smart_image_tap_crop_enabled", true))
+    }
 
     var bottomEdge by remember { mutableStateOf(configManager.getBottomEdgeConfig()) }
     var statusBar by remember { mutableStateOf(configManager.getStatusBarConfig()) }
@@ -103,6 +107,7 @@ fun TriggersScreen(
         a11yGranted = isA11yGranted(context)
         assistantGranted = isAssistantGranted(context)
         nativeOverrideEnabled = NativeTriggerController.isNativeOverrideEnabled(context)
+        smartImageCropEnabled = appPrefs.getBoolean("smart_image_tap_crop_enabled", true)
         bottomEdge = configManager.getBottomEdgeConfig()
         statusBar = configManager.getStatusBarConfig()
         bubbleEnabled = appPrefs.getBoolean("bubble_enabled", false)
@@ -167,6 +172,32 @@ fun TriggersScreen(
                         if (NativeTriggerController.setNativeOverrideEnabled(context, checked)) {
                             nativeOverrideEnabled = checked
                         }
+                    }
+                )
+            }
+
+            // ── Overlay Tools (on-demand Tap-to-Crop Image button) ────────
+            TriggerSectionTitle("Overlay Tools")
+
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                TriggerSwitchRow(
+                    icon = Icons.Default.Image,
+                    title = "Tap-to-Crop Image Button",
+                    subtitle = if (smartImageCropEnabled) {
+                        "Shown in overlay — tap the image button, then tap any photo to auto-crop it"
+                    } else {
+                        "Hidden — use circle, draw, or scribble gestures only"
+                    },
+                    enabled = true,
+                    checked = smartImageCropEnabled,
+                    onCheckedChange = { checked ->
+                        smartImageCropEnabled = checked
+                        appPrefs.edit().putBoolean("smart_image_tap_crop_enabled", checked).apply()
                     }
                 )
             }
