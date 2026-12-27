@@ -299,15 +299,26 @@ fun WordSelectionOverlay(
     val region = pendingSelectRegion ?: return@LaunchedEffect
     var first: Int? = null
     var last: Int? = null
+    // Primary pass: words whose center falls inside the drawn region (avoids grazing adjacent lines).
     words.forEachIndexed { i, w ->
       val b = w.bounds
-      val l = b.cx - b.width / 2f
-      val r = b.cx + b.width / 2f
-      val tp = b.cy - b.height / 2f
-      val btm = b.cy + b.height / 2f
-      if (r >= region.left && l <= region.right && btm >= region.top && tp <= region.bottom) {
+      if (b.cx >= region.left && b.cx <= region.right && b.cy >= region.top && b.cy <= region.bottom) {
         if (first == null) first = i
         last = i
+      }
+    }
+    // Fallback pass for thin scribbles/underlines: any intersecting word box.
+    if (first == null) {
+      words.forEachIndexed { i, w ->
+        val b = w.bounds
+        val l = b.cx - b.width / 2f
+        val r = b.cx + b.width / 2f
+        val tp = b.cy - b.height / 2f
+        val btm = b.cy + b.height / 2f
+        if (r >= region.left && l <= region.right && btm >= region.top && tp <= region.bottom) {
+          if (first == null) first = i
+          last = i
+        }
       }
     }
     selStart = first
