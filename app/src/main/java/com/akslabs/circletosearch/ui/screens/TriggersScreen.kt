@@ -43,6 +43,7 @@ import com.akslabs.circletosearch.R
 import com.akslabs.circletosearch.data.BottomEdgeConfig
 import com.akslabs.circletosearch.data.OverlayConfigurationManager
 import com.akslabs.circletosearch.data.StatusBarConfig
+import com.akslabs.circletosearch.utils.NativeTriggerController
 import com.akslabs.circletosearch.ui.wobblepulldown.isA11yGranted
 import com.akslabs.circletosearch.ui.wobblepulldown.isAssistantGranted
 
@@ -82,6 +83,9 @@ fun TriggersScreen(
 
     var a11yGranted by remember { mutableStateOf(isA11yGranted(context)) }
     var assistantGranted by remember { mutableStateOf(isAssistantGranted(context)) }
+    var nativeOverrideEnabled by remember {
+        mutableStateOf(NativeTriggerController.isNativeOverrideEnabled(context))
+    }
 
     var bottomEdge by remember { mutableStateOf(configManager.getBottomEdgeConfig()) }
     var statusBar by remember { mutableStateOf(configManager.getStatusBarConfig()) }
@@ -98,6 +102,7 @@ fun TriggersScreen(
     val refreshState = {
         a11yGranted = isA11yGranted(context)
         assistantGranted = isAssistantGranted(context)
+        nativeOverrideEnabled = NativeTriggerController.isNativeOverrideEnabled(context)
         bottomEdge = configManager.getBottomEdgeConfig()
         statusBar = configManager.getStatusBarConfig()
         bubbleEnabled = appPrefs.getBoolean("bubble_enabled", false)
@@ -139,7 +144,34 @@ fun TriggersScreen(
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            if (!a11yGranted) {
+            // ── 0. Native System Trigger (LSPosed, zero root in app) ──────
+            TriggerSectionTitle("Native System Trigger (LSPosed)")
+
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                TriggerSwitchRow(
+                    icon = Icons.Default.Assistant,
+                    title = "Native CTS Trigger",
+                    subtitle = if (nativeOverrideEnabled) {
+                        "Active — Nav pill & Quick Tap open CTS Extended (turn off anytime for Google CTS)"
+                    } else {
+                        "Off — Nav pill & Quick Tap use stock Google Circle to Search"
+                    },
+                    enabled = true,
+                    checked = nativeOverrideEnabled,
+                    onCheckedChange = { checked ->
+                        if (NativeTriggerController.setNativeOverrideEnabled(context, checked)) {
+                            nativeOverrideEnabled = checked
+                        }
+                    }
+                )
+            }
+
+            if (!a11yGranted && !nativeOverrideEnabled) {
                 Surface(
                     shape = RoundedCornerShape(14.dp),
                     color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.6f),
