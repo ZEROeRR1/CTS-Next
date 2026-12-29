@@ -1,86 +1,64 @@
 <div align="center">
-  <img src="app/src/main/res/drawable/cts_extended_logo.png" width="160" height="160" alt="CTS-Extended Logo">
-  <h1>CTS-Extended</h1>
-  <p>Circle to Search for Android with direct multi-engine &amp; AI image search, offline OCR &amp; translation, configurable text search, and custom gesture support.</p>
+  <img src="app/src/main/res/drawable/cts_extended_logo.png" width="160" height="160" alt="CTS Next Logo">
+  <h1>CTS Next</h1>
+  <p>A fast, privacy-first Circle to Search fork for Android with manual Ask-only search, unified text &amp; image copy tools, on-demand tap-to-crop image detection, and zero-root native LSPosed trigger support.</p>
 </div>
 
 ---
 
-**CTS-Extended** is an open-source Android utility that lets you search, copy, translate, or scan codes from any screen by circling or tapping on it. It is an enhanced fork of [AKS-Labs/CircleToSearch](https://github.com/AKS-Labs/CircleToSearch) featuring direct image uploads without a third-party image host, offline instant OCR & translation, configurable privacy/text search engines, Material 3 Expressive UI, native dark mode, and Xiaomi HyperOS / MIUI gesture bar integration.
-
-Unlike Google's proprietary Circle to Search, this app runs without Google Play Services, works on any Android 10+ device, keeps text recognition, translation, and QR parsing 100% on-device, and supports both visual search (**Google Lens**, **Bing**, **Yandex**, **TinEye**, **Duck.ai**, **Brave Leo**) and customizable in-app text search.
+**CTS Next** is an open-source Android utility that lets you copy text, crop images, translate, scan QR codes, or run visual/text searches from any screen. Built on top of **CTS-Extended** (a fork of [AKS-Labs/CircleToSearch](https://github.com/AKS-Labs/CircleToSearch)), CTS Next focuses on speed, manual control, and a cleaner Material 3 workflow—with zero root permissions required inside the app.
 
 ---
 
-## What's New & Fork Highlights
+## What's New in CTS Next
 
-- **Direct Image Uploads (No Third-Party Host)**: Visual search crops are uploaded directly to the selected engine inside the WebView—no external image-hosting intermediary.
-- **AI Visual Search with Custom Prompts**: Search circled images directly on **Duck.ai** and **Brave Leo** with customizable per-engine prompts.
-- **Privacy & Performance Modes**: Choose between **Instant search**, **Ask before searching**, or **Offline only** (never uploads captures while keeping OCR, Translate, and QR active), plus a toggle to disable background tab preloading to save data and battery.
-- **Configurable In-App Text Search**: Highlight text on screen and search inside the app across toggleable engines (**Google**, **Bing**, **DuckDuckGo**, **Brave**, **Ecosia**, **Perplexity**, **Yandex**, **Qwant**, **Startpage**, **Mojeek**, **Wikipedia**, **Kagi**, **Duck.ai**, **Brave AI**) or your own **Custom (`%s`)** search URL.
-- **Upgraded Text Selection & Web Context Menu**: Instant capture-time OCR with frosted word highlights, long-press drag selection, line-draw word selection, Select All, Smart Entity chips (links, emails, phone numbers), and a browser-style long-press menu on web results.
-- **On-Device Offline Translation**: Translate recognized screen text locally with automatic language detection.
-- **Modern Homescreen & Navigation**: Material 3 Expressive design, smooth wobble pull-down gesture with AGSL runtime shader animations, and unified search settings.
-- **Native WebView Dark Mode & Seamless Loading**: Built-in dark mode styling, algorithmic darkening, and a unified loading overlay across upload and page rendering.
-- **Instant Gesture & Automation Triggers**: Background broadcast support (`com.codingsenpi.ctsextended.action.TRIGGER_SEARCH`) for gesture apps, Tasker, MacroDroid, and companion bridges, plus Quick Settings Tile support.
-- **Xiaomi HyperOS & MIUI Support**: Works with [HyperCTS Bridge](https://github.com/codingsenpi/HyperCTS-Bridge) to restore the navigation pill long-press gesture on Xiaomi devices.
-- **Release Stability**: Hardened ProGuard/R8 rules and Linux/CI build fixes.
+- **Zero-Root Native System Trigger (LSPosed)**: Hooks `system_server` (`android`) so holding the navigation pill or using Quick Tap launches CTS Next natively using Android's OS screenshot pipeline—keeping stock `FLAG_SECURE` banking/privacy protection intact and requiring zero `su` access for the app.
+- **Instant Live Toggle**: Switch between CTS Next and stock Google Circle to Search anytime from **Triggers → Native CTS Trigger** with no reboot.
+- **Adaptive Option 2A Mini-Dock (Pin Removed)**: Replaced the cluttered toolbar and removed Accessibility-dependent Pin in favor of one compact Material 3 pill with crisp icons and micro-labels (`Text`, `Select`, `Image`, `Share`, `Save`, `Search`).
+- **Dual Text & Image Actions on Any Drawn Shape**: Drawing any circle or box detects OCR text inside it live—offering 1-tap **Copy text**, Google CTS-style **Select text** handles, and **Copy image** to clipboard (which survives closing the overlay).
+- **Strict Manual Ask-Only Search**: Everything stays local until you explicitly tap **Search**—no automatic uploads or accidental searches.
+- **On-Demand Tap-to-Crop Image Detector**: Toggleable bottom-bar **Image** picker (configured in **Triggers → Overlay Tools**) that stays sticky across multiple crops in a session—tap any photo, YouTube thumbnail, or image in Android Recents for an instant edge-snapped crop.
+- **Faster Launch & Snappier Animations**: Moved cookie clearing and cache cleanup off the main thread, eliminated redundant full-screen bitmap copies, and trimmed overlay/selection animation durations.
 
 ---
 
-## Xiaomi HyperOS / MIUI Setup
+## Usage & Setup
 
-Xiaomi's launcher (`com.miui.home`) ignores Android's default assistant setting and hardcodes long-pressing the navigation pill to XiaoAI (`com.miui.voiceassist/com.xiaomi.voiceassistant.VoiceService`).
+All core **CTS Next** features—Option 2A Mini-Dock, dual text/image copy, Tap-to-Crop Image Detector, offline OCR & translation, and Ask-only search—work identically for both **Non-Root** and **Root** users. Only the system trigger method differs.
 
-To use CTS-Extended with the navigation pill gesture on HyperOS:
+### For Non-Root Users
 
-1. Install **CTS-Extended**.
-2. Install [**HyperCTS Bridge**](https://github.com/codingsenpi/HyperCTS-Bridge).
-3. Open HyperCTS Bridge and grant the **Display pop-up windows while running in the background** permission.
-4. Long-press the navigation pill—it will now trigger CTS-Extended directly.
+1. **Install CTS Next** from the latest release APK.
+2. **Choose a Trigger Method** (no root required):
+   - **Default Digital Assistant (Recommended)**: Set CTS Next as your device's default digital assistant app in Android Settings to launch via home/nav-bar long-press or corner swipe.
+   - **Quick Settings Tile**: Add the CTS Next tile to your Android Quick Settings panel.
+   - **In-App Triggers**: Open **Triggers** to enable the Floating Bubble, volume-key combos, or status-bar/bottom-edge gestures (requires Accessibility permission).
+   - **Automation**: Trigger via broadcast `com.codingsenpi.ctsextended.action.TRIGGER_SEARCH` from Tasker, MacroDroid, or gesture apps.
+3. **Xiaomi HyperOS / MIUI Users**:
+   - Install [**HyperCTS Bridge**](https://github.com/codingsenpi/HyperCTS-Bridge), grant it **Display pop-up windows while running in the background**, and long-press the navigation pill to launch CTS Next directly.
 
----
+### For Root / LSPosed Users (Native System Trigger)
 
-## Features
+> **Important:** Keep root/superuser access **OFF** for CTS Next in KernelSU / Magisk. The app contains zero `su` or shell calls—LSPosed handles the `system_server` hook cleanly while keeping banking apps under stock `FLAG_SECURE` behavior.
 
-### Search Engines & Privacy Modes
-- **Reverse Image & AI Search**: Query via **Google Lens**, **Bing Visual Search**, **Yandex**, **TinEye**, **Duck.ai**, and **Brave Leo** (with customizable prompts).
-- **Google Lens Only Mode**: Optionally launch an installed Google Lens / Google app directly (with an availability check if no supported package is present).
-- **In-App Text Search**: Enable only the text search engines you want—**Google**, **Bing**, **DuckDuckGo**, **Brave**, **Ecosia**, **Perplexity**, **Yandex**, **Qwant**, **Startpage**, **Mojeek**, **Wikipedia**, **Kagi**, **Duck.ai**, **Brave AI**—plus a **Custom** search engine (`%s` or `{query}` URL template).
-- **Visual Search Modes**: **Instant search**, **Ask before searching** (preview with Share/Save/Search buttons), or **Offline only**.
-- **Tab Preloading & Desktop Mode**: Toggle background tab preloading for faster switching or data/battery savings, plus per-tab Desktop User-Agent mode.
-- **Web Results Context Menu**: Long-press links or images in search results to open, copy, share, or save images locally.
-
-### Text Recognition, Translation & Tools
-- **On-Device OCR**: 100% offline text recognition using Tesseract OCR with capture-time pre-scanning and frosted word highlights.
-- **Flexible Selection**: Tap words, long-press and drag, draw a line across words, or tap **Select All**.
-- **Offline Translation**: Translate recognized text on-device with automatic language detection.
-- **Smart Entities & QR/Barcode Reader**: Offline detection for URLs, emails, phone numbers, QR codes, and barcodes.
-- **Custom OCR Models**: Import custom `.traineddata` language files for specialized scripts.
-
-### Trigger Methods
-- **Assist Gesture**: Set CTS-Extended as your device's default digital assistant to launch via home button long-press or diagonal corner swipe.
-- **Navigation Pill on HyperOS**: Long-press the gesture bar using [HyperCTS Bridge](https://github.com/codingsenpi/HyperCTS-Bridge).
-- **Quick Settings Tile**: Trigger Circle to Search directly from Android Quick Settings.
-- **Broadcast Action**: Fire `com.codingsenpi.ctsextended.action.TRIGGER_SEARCH` from any automation tool or script.
-- **In-App Triggers**: Floating action button, volume key combination, or double-tap status bar.
+1. **Install CTS Next** and leave superuser permission **disabled** for it.
+2. **Enable in LSPosed Manager**: Open **LSPosed Manager → Modules → CTS Next**, enable the module, and check **only `System Framework` (`android`)** in the scope list.
+3. **Reboot once** so `system_server` loads the hook.
+4. **Activate in App**: Open **CTS Next → Triggers** and turn **Native CTS Trigger** **ON** (you can leave Floating Bubble and Accessibility **OFF**).
+5. **Trigger Natively**: Hold the navigation pill or use Quick Tap to open CTS Next directly. Flip **Native CTS Trigger** **OFF** anytime to fall back to stock Google Circle to Search on the next trigger—no reboot needed.
 
 ---
 
-## Download
+## Core Features (Inherited from CTS-Extended)
 
-Download the latest universal APK from the [Releases](https://github.com/codingsenpi/CTS-Extended/releases) page:
-- [**CTS-Extended-v0.8.apk**](https://github.com/codingsenpi/CTS-Extended/releases/tag/v0.8)
-
----
-
-## Support
-
-If you find this project useful, you can support its development on [GitHub Sponsors](https://github.com/sponsors/codingsenpi).
+- **Direct Multi-Engine & AI Visual Search**: Upload crops directly inside the WebView (no third-party image host) to **Google Lens**, **Bing**, **Yandex**, **TinEye**, **Duck.ai**, and **Brave Leo** with customizable AI prompts.
+- **Privacy & Performance Modes**: Choose between **Ask before searching**, **Instant search**, or **Offline only**, with optional tab preloading and per-tab Desktop mode.
+- **Configurable In-App Text Search**: Search selected text across toggleable engines (**Google**, **Bing**, **DuckDuckGo**, **Brave**, **Ecosia**, **Perplexity**, **Yandex**, **Qwant**, **Startpage**, **Mojeek**, **Wikipedia**, **Kagi**, **Duck.ai**, **Brave AI**) or a **Custom (`%s`)** URL.
+- **100% On-Device OCR, Translation & Smart Entities**: Instant capture-time Tesseract OCR, offline screen translation, QR/barcode scanning, and Smart Entity chips (links, emails, phone numbers, UPI).
 
 ---
 
 ## Upstream & License
 
-This project is an extended fork of [**AKS-Labs/CircleToSearch**](https://github.com/AKS-Labs/CircleToSearch) by AKS-Labs.  
+**CTS Next** is a fork of **CTS-Extended**, which is based on [**AKS-Labs/CircleToSearch**](https://github.com/AKS-Labs/CircleToSearch).  
 Licensed under the [GNU General Public License v3.0](LICENSE).
