@@ -12,13 +12,13 @@
 
 ## What's New in CTS Next
 
-- **Zero-Root Native System Trigger (LSPosed)**: Hooks `system_server` (`android`) so holding the navigation pill or using Quick Tap launches CTS Next natively using Android's OS screenshot pipeline—keeping stock `FLAG_SECURE` banking/privacy protection intact and requiring zero `su` access for the app.
-- **Instant Live Toggle**: Switch between CTS Next and stock Google Circle to Search anytime from **Triggers → Native CTS Trigger** with no reboot.
-- **Adaptive Option 2A Mini-Dock (Pin Removed)**: Replaced the cluttered toolbar and removed Accessibility-dependent Pin in favor of one compact Material 3 pill with crisp icons and micro-labels (`Text`, `Select`, `Image`, `Share`, `Save`, `Search`).
-- **Dual Text & Image Actions on Any Drawn Shape**: Drawing any circle or box detects OCR text inside it live—offering 1-tap **Copy text**, Google CTS-style **Select text** handles, and **Copy image** to clipboard (which survives closing the overlay).
-- **Strict Manual Ask-Only Search**: Everything stays local until you explicitly tap **Search**—no automatic uploads or accidental searches.
-- **On-Demand Tap-to-Crop Image Detector**: Toggleable bottom-bar **Image** picker (configured in **Triggers → Overlay Tools**) that stays sticky across multiple crops in a session—tap any photo, YouTube thumbnail, or image in Android Recents for an instant edge-snapped crop.
-- **Faster Launch & Snappier Animations**: Moved cookie clearing and cache cleanup off the main thread, eliminated redundant full-screen bitmap copies, and trimmed overlay/selection animation durations.
+- **Zero-Root Native Trigger (LSPosed)**: Native nav-pill and Quick Tap launch via `system_server` with zero `su` access and stock `FLAG_SECURE` intact.
+- **Instant Live Toggle**: Switch between CTS Next and stock Google CTS anytime in **Triggers** without rebooting.
+- **Compact Option 2A Mini-Dock**: Removed **Pin** and unified actions into one adaptive Material 3 pill (`Text`, `Select`, `Image`, `Share`, `Save`, `Search`).
+- **Dual Text & Image Copy**: Draw any shape to copy detected text, adjust word handles, or copy the cropped image directly to clipboard.
+- **Strict Ask-Only Search**: Everything stays local until you explicitly tap **Search**.
+- **Sticky Tap-to-Crop Image Detector**: Toggleable on-demand picker for 1-tap photo, thumbnail, and Recents cropping across multiple selections.
+- **Faster Launch & Animations**: Async cookie/cache cleanup, zero-copy screenshot handoff, and trimmed overlay animations.
 
 ---
 
