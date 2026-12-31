@@ -109,6 +109,7 @@ private class SelectionActionModeCallback(
   private val onSelectAll: () -> Unit,
   private val canSelectAll: () -> Boolean,
   private val onSearchText: ((String) -> Unit)? = null,
+  private val onActionCompleted: (() -> Unit)? = null,
   private val onFinished: () -> Unit,
 ) : ActionMode.Callback2() {
   override fun onCreateActionMode(
@@ -140,8 +141,12 @@ private class SelectionActionModeCallback(
     item: MenuItem,
   ): Boolean {
     val text = textProvider()
+    var shouldCloseOverlay = false
     when (item.itemId) {
-      MENU_COPY -> copyToClipboard(context, text)
+      MENU_COPY -> {
+        copyToClipboard(context, text)
+        shouldCloseOverlay = true
+      }
       MENU_SELECT_ALL -> {
         onSelectAll()
         return true
@@ -153,6 +158,7 @@ private class SelectionActionModeCallback(
             putExtra(Intent.EXTRA_TEXT, text)
           }
         context.startActivity(Intent.createChooser(intent, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        shouldCloseOverlay = true
       }
       MENU_SEARCH -> {
         if (text.isNotBlank()) {
@@ -166,10 +172,14 @@ private class SelectionActionModeCallback(
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
           }
         runCatching { context.startActivity(intent) }
+        shouldCloseOverlay = true
       }
       else -> return false
     }
     mode.finish()
+    if (shouldCloseOverlay) {
+      onActionCompleted?.invoke()
+    }
     return true
   }
 
@@ -214,6 +224,7 @@ fun WordSelectionOverlay(
   longPressDrag: Boolean = false,
   pendingSelectRegion: android.graphics.Rect? = null,
   onSelectRegionHandled: () -> Unit = {},
+  onActionCompleted: (() -> Unit)? = null,
 ) {
   val context = LocalContext.current
   val view = LocalView.current
@@ -235,6 +246,7 @@ fun WordSelectionOverlay(
   var layoutCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
   val scaleState = rememberUpdatedState(scale)
   val onSearchTextState = rememberUpdatedState(onSearchText)
+  val onActionCompletedState = rememberUpdatedState(onActionCompleted)
 
   val hasSelection = selStart != null && selEnd != null
   // Tell the host when a selection starts or is cleared — e.g. Circle to Search hides its
@@ -349,6 +361,7 @@ fun WordSelectionOverlay(
                 words.isNotEmpty() && !(selStart == 0 && selEnd == words.size - 1)
               },
               onSearchText = { query -> onSearchTextState.value?.invoke(query) },
+              onActionCompleted = { onActionCompletedState.value?.invoke() },
               onFinished = { actionMode = null },
             ),
             ActionMode.TYPE_FLOATING,
