@@ -2163,6 +2163,7 @@ fun CircleToSearchScreen(
                                 longPressDrag = true,
                                 pendingSelectRegion = pendingWordSelectRegion,
                                 onSelectRegionHandled = { pendingWordSelectRegion = null },
+                                onActionCompleted = { onClose() },
                             )
                         }
                     }
@@ -2905,6 +2906,7 @@ fun CircleToSearchScreen(
                                             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
                                                 android.widget.Toast.makeText(context, "Text copied", android.widget.Toast.LENGTH_SHORT).show()
                                             }
+                                            onClose()
                                         }
                                     )
 
@@ -2961,6 +2963,7 @@ fun CircleToSearchScreen(
                                                     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
                                                         android.widget.Toast.makeText(context, "Image copied", android.widget.Toast.LENGTH_SHORT).show()
                                                     }
+                                                    onClose()
                                                 } catch (e: Exception) {
                                                     android.util.Log.e("CircleToSearch", "Failed to copy image", e)
                                                     android.widget.Toast.makeText(context, "Failed to copy image", android.widget.Toast.LENGTH_SHORT).show()
@@ -2975,13 +2978,22 @@ fun CircleToSearchScreen(
                                     icon = Icons.Default.Share,
                                     label = stringResource(R.string.label_share),
                                     onClick = {
-                                        if (selectedBitmap != null) {
+                                        val bmpToShare = selectedBitmap
+                                        if (bmpToShare != null) {
                                             scope.launch {
                                                 try {
-                                                    val fileName = "selection_${java.util.UUID.randomUUID()}.png"
-                                                    val path = ImageUtils.saveBitmap(context, selectedBitmap!!, fileName)
-                                                    val file = java.io.File(path)
-                                                    val uri = androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+                                                    val uri = withContext(Dispatchers.IO) {
+                                                        val fileName = "selection_${java.util.UUID.randomUUID()}.png"
+                                                        val path = ImageUtils.saveBitmap(context, bmpToShare, fileName)
+                                                        val file = java.io.File(path)
+                                                        file.parentFile?.listFiles()?.forEach { sibling ->
+                                                            if (sibling.name.startsWith("selection_") && sibling.name != file.name) {
+                                                                runCatching { sibling.delete() }
+                                                            }
+                                                        }
+                                                        androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+                                                    }
+                                                    com.akslabs.circletosearch.OverlayActivity.skipNextCacheClear = true
                                                     val shareIntent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
                                                         type = "image/png"
                                                         putExtra(android.content.Intent.EXTRA_STREAM, uri)
@@ -2992,6 +3004,7 @@ fun CircleToSearchScreen(
                                                     context.startActivity(android.content.Intent.createChooser(shareIntent, context.getString(R.string.share_chooser_title)).apply {
                                                         addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
                                                     })
+                                                    onClose()
                                                 } catch (e: Exception) {
                                                     android.util.Log.e("CircleToSearch", "Failed to share selection", e)
                                                 }
@@ -3010,6 +3023,7 @@ fun CircleToSearchScreen(
                                             if (success) {
                                                 haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
                                                 android.widget.Toast.makeText(context, context.getString(R.string.toast_saved_to_gallery), android.widget.Toast.LENGTH_SHORT).show()
+                                                onClose()
                                             } else {
                                                 android.widget.Toast.makeText(context, context.getString(R.string.toast_failed_to_save), android.widget.Toast.LENGTH_SHORT).show()
                                             }
@@ -3176,6 +3190,7 @@ fun CircleToSearchScreen(
                                     intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
                                     context.startActivity(intent)
                                     isEntityExtractMode = false
+                                    onClose()
                                 } catch (e: Exception) {}
                             },
                         contentAlignment = Alignment.Center
@@ -3198,6 +3213,7 @@ fun CircleToSearchScreen(
                                     intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
                                     context.startActivity(intent)
                                     isEntityExtractMode = false
+                                    onClose()
                                 } catch (e: Exception) {}
                             },
                         shape = RoundedCornerShape(12.dp),
