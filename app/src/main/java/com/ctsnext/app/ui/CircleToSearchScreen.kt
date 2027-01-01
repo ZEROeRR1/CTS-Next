@@ -415,6 +415,26 @@ fun CircleToSearchScreen(
         isUIVisible = true // Déclenche l'animation à l'ouverture
     }
 
+    // Smooth Google CTS-style sink-to-bottom exit animation
+    var isClosing by remember { mutableStateOf(false) }
+    val exitProgress = remember { Animatable(0f) }
+    val triggerSmoothClose: () -> Unit = {
+        if (!isClosing) {
+            isClosing = true
+            isUIVisible = false
+            scope.launch {
+                exitProgress.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween(
+                        durationMillis = 210,
+                        easing = androidx.compose.animation.core.CubicBezierEasing(0.32f, 0f, 0.2f, 1f)
+                    )
+                )
+                onClose()
+            }
+        }
+    }
+
     // Search Engines Order Logic
     val preferredOrder = remember(uiPreferences.getSearchEngineOrder()) {
         val allEngines = SearchEngine.values()
@@ -801,7 +821,7 @@ fun CircleToSearchScreen(
                         context.getString(R.string.toast_accessibility_permission_needed),
                         android.widget.Toast.LENGTH_SHORT
                     ).show()
-                    onClose()
+                    triggerSmoothClose()
                 }
             }
         }
@@ -1542,7 +1562,7 @@ fun CircleToSearchScreen(
             } else {
                 com.ctsnext.app.AssistantTranslateOverlay.close()
             }
-            onClose()
+            triggerSmoothClose()
             return@BackHandler
         }
         val currentWebView = webViews[selectedEngine]
@@ -1553,7 +1573,7 @@ fun CircleToSearchScreen(
         } else if (scaffoldState.bottomSheetState.currentValue == androidx.compose.material3.SheetValue.PartiallyExpanded) {
              scope.launch { scaffoldState.bottomSheetState.hide() }
         } else {
-            onClose()
+            triggerSmoothClose()
         }
     }
 
@@ -1571,7 +1591,7 @@ fun CircleToSearchScreen(
                 service?.setTranslatorGestureAlpha(fade)
             }
             service?.closeTranslateOverlay()
-            onClose()
+            triggerSmoothClose()
         } catch (_: java.util.concurrent.CancellationException) {
             // Gesture cancelled — restore the overlay windows.
             service?.setTranslatorGestureAlpha(1f)
@@ -1579,6 +1599,16 @@ fun CircleToSearchScreen(
     }
 
     Surface(
+        modifier = Modifier.graphicsLayer {
+            val p = exitProgress.value
+            if (p > 0f) {
+                translationY = p * 72.dp.toPx()
+                val s = 1f - (0.025f * p)
+                scaleX = s
+                scaleY = s
+                alpha = (1f - p).coerceIn(0f, 1f)
+            }
+        },
         color = Color.Transparent,
         tonalElevation = 0.dp
     ) {
@@ -1724,7 +1754,7 @@ fun CircleToSearchScreen(
                             when (result) {
                                 com.ctsnext.app.ui.components.LensLaunchResult.LAUNCHED_DIRECTLY -> {
                                     // Lens launched directly — safe to dismiss the overlay
-                                    onClose()
+                                    triggerSmoothClose()
                                     return@LaunchedEffect
                                 }
                                 com.ctsnext.app.ui.components.LensLaunchResult.LAUNCHED_VIA_CHOOSER -> {
@@ -2266,7 +2296,7 @@ fun CircleToSearchScreen(
                                 longPressDrag = false,
                                 pendingSelectRegion = pendingWordSelectRegion,
                                 onSelectRegionHandled = { pendingWordSelectRegion = null },
-                                onActionCompleted = { onClose() },
+                                onActionCompleted = { triggerSmoothClose() },
                                 onLongPress = if (smartImageButtonEnabled) {
                                     { offset -> activateSmartImagePickAndCrop(offset) }
                                 } else {
@@ -2285,6 +2315,10 @@ fun CircleToSearchScreen(
                     initialOffsetY = { -it }, // Commence au-dessus de l'écran (-100%)
                     animationSpec = tween(120, easing = androidx.compose.animation.core.FastOutSlowInEasing)
                 ),
+                exit = androidx.compose.animation.slideOutVertically(
+                    targetOffsetY = { -it },
+                    animationSpec = tween(180, easing = androidx.compose.animation.core.FastOutSlowInEasing)
+                ) + fadeOut(animationSpec = tween(150)),
                 modifier = Modifier.align(Alignment.TopCenter).zIndex(2000f)
             ) {
                 val topButtonBg = Color(0x88141418)
@@ -2300,7 +2334,7 @@ fun CircleToSearchScreen(
                     IconButton(
                         onClick = {
                             haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
-                            onClose()
+                            triggerSmoothClose()
                         },
                         modifier = Modifier
                             .size(40.dp)
@@ -2451,7 +2485,7 @@ fun CircleToSearchScreen(
                     // overlay must pass taps through (no tap-to-copy).
                     val started = translatorService?.translateCapturedScreen(bmp, TRANSLATE_TRIGGER_DELAY_MS, tapToCopy = false) ?: false
                     if (started) {
-                        onClose()
+                        triggerSmoothClose()
                     } else {
                         // No accessibility service: assistant permission can't run the
                         // live screen (no current-screen capture, no touch-to-clear),
@@ -2585,7 +2619,7 @@ fun CircleToSearchScreen(
                                                 context.getString(R.string.toast_accessibility_permission_needed),
                                                 android.widget.Toast.LENGTH_SHORT
                                             ).show()
-                                            onClose()
+                                            triggerSmoothClose()
                                         }
                                     }
                                 },
@@ -3055,7 +3089,7 @@ fun CircleToSearchScreen(
                                             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
                                                 android.widget.Toast.makeText(context, "Text copied", android.widget.Toast.LENGTH_SHORT).show()
                                             }
-                                            onClose()
+                                            triggerSmoothClose()
                                         }
                                     )
 
@@ -3177,7 +3211,7 @@ fun CircleToSearchScreen(
                                                     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
                                                         android.widget.Toast.makeText(context, "Image copied", android.widget.Toast.LENGTH_SHORT).show()
                                                     }
-                                                    onClose()
+                                                    triggerSmoothClose()
                                                 } catch (e: Exception) {
                                                     android.util.Log.e("CircleToSearch", "Failed to copy image", e)
                                                     android.widget.Toast.makeText(context, "Failed to copy image", android.widget.Toast.LENGTH_SHORT).show()
@@ -3218,7 +3252,7 @@ fun CircleToSearchScreen(
                                                     context.startActivity(android.content.Intent.createChooser(shareIntent, context.getString(R.string.share_chooser_title)).apply {
                                                         addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
                                                     })
-                                                    onClose()
+                                                    triggerSmoothClose()
                                                 } catch (e: Exception) {
                                                     android.util.Log.e("CircleToSearch", "Failed to share selection", e)
                                                 }
@@ -3237,7 +3271,7 @@ fun CircleToSearchScreen(
                                             if (success) {
                                                 haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
                                                 android.widget.Toast.makeText(context, context.getString(R.string.toast_saved_to_gallery), android.widget.Toast.LENGTH_SHORT).show()
-                                                onClose()
+                                                triggerSmoothClose()
                                             } else {
                                                 android.widget.Toast.makeText(context, context.getString(R.string.toast_failed_to_save), android.widget.Toast.LENGTH_SHORT).show()
                                             }
@@ -3404,7 +3438,7 @@ fun CircleToSearchScreen(
                                     intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
                                     context.startActivity(intent)
                                     isEntityExtractMode = false
-                                    onClose()
+                                    triggerSmoothClose()
                                 } catch (e: Exception) {}
                             },
                         contentAlignment = Alignment.Center
@@ -3427,7 +3461,7 @@ fun CircleToSearchScreen(
                                     intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
                                     context.startActivity(intent)
                                     isEntityExtractMode = false
-                                    onClose()
+                                    triggerSmoothClose()
                                 } catch (e: Exception) {}
                             },
                         shape = CircleShape,
@@ -3508,7 +3542,7 @@ fun CircleToSearchScreen(
                     onDismiss = {
                         showQrSheet = false
                         selectedQrResult = null
-                        onClose()
+                        triggerSmoothClose()
                     },
                     initialResults = detectedQrCodes,
                     initialPage = if (selectedQrResult != null) detectedQrCodes.indexOf(selectedQrResult!!) else 0
