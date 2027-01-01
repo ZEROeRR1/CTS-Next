@@ -233,7 +233,7 @@ class AssistantTranslateOverlayBridge(
   private fun showTranslatorChrome() {
     ui.showToolbar(
       forcedSourceLanguage,
-      forcedTargetLanguage,
+      forcedTargetLanguage ?: preferredTargetLanguage(),
       currentReadingOrderFor(forcedSourceLanguage),
       isAutoSource,
       // Parity with the accessibility path: live-screen modes expose select-text
@@ -327,7 +327,7 @@ class AssistantTranslateOverlayBridge(
 
   override fun swapLanguages() {
     val oldSource = forcedSourceLanguage ?: return
-    val oldTarget = forcedTargetLanguage ?: langStateManager.languageByCode(settingsManager.settings.value.defaultTargetLanguageCode) ?: return
+    val oldTarget = forcedTargetLanguage ?: preferredTargetLanguage() ?: return
     if (!langStateManager.canSwapLanguages(oldSource, oldTarget)) return
     isAutoSource = false
     forcedSourceLanguage = oldTarget
@@ -479,7 +479,7 @@ class AssistantTranslateOverlayBridge(
     val session = overlaySession
     val coordinator = translationCoordinator ?: return
     val sourceLang = ocrSourceLanguage()
-    val targetLang = forcedTargetLanguage ?: langStateManager.languageByCode(settingsManager.settings.value.defaultTargetLanguageCode) ?: return
+    val targetLang = forcedTargetLanguage ?: preferredTargetLanguage() ?: return
     val ocrSourceLang = sourceLang ?: targetLang
 
     var ocrUnavailable = false
@@ -529,6 +529,15 @@ class AssistantTranslateOverlayBridge(
     } else {
       ui.showBitmapOverlay(result.correctedBitmap, region, tapToCopy = resultTapToCopy)
     }
+  }
+
+  private fun preferredTargetLanguage(): Language? {
+    val prefCode = activity
+      .getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
+      .getString("default_translate_target_lang", null)
+      ?.takeIf { it.isNotBlank() }
+    val code = prefCode ?: settingsManager.settings.value.defaultTargetLanguageCode
+    return langStateManager.languageByCode(code)
   }
 
   private fun ocrSourceLanguage(): Language? =
