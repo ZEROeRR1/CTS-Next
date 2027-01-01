@@ -665,6 +665,7 @@ fun CircleToSearchScreen(
         onDispose { appPrefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
     var isSmartImagePickMode by remember(screenshot) { mutableStateOf(false) }
+    var isPickDragActive by remember(screenshot) { mutableStateOf(false) }
     var smartImageTapJob by remember(screenshot) { mutableStateOf<kotlinx.coroutines.Job?>(null) }
 
     LaunchedEffect(smartImageButtonEnabled) {
@@ -2127,12 +2128,32 @@ fun CircleToSearchScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .pointerInput(Unit) {
-                            detectDragGestures(
-                                onDragStart = { beginCircleDrag(it) },
-                                onDrag = { change, _ -> moveCircleDrag(change) },
-                                onDragEnd = { endCircleDrag() },
-                                onDragCancel = { currentPathPoints.clear() },
-                            )
+                            val dragSlop = min(viewConfiguration.touchSlop * 0.45f, 6.dp.toPx())
+                            awaitEachGesture {
+                                val down = awaitFirstDown(requireUnconsumed = false)
+                                var started = false
+                                while (true) {
+                                    val event = awaitPointerEvent()
+                                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                    if (!started) {
+                                        if (change.isConsumed) break
+                                        if (!change.pressed) break
+                                        if ((change.position - down.position).getDistance() > dragSlop) {
+                                            started = true
+                                            beginCircleDrag(down.position)
+                                            moveCircleDrag(change)
+                                            change.consume()
+                                        }
+                                    } else {
+                                        if (!change.pressed) {
+                                            endCircleDrag()
+                                            break
+                                        }
+                                        moveCircleDrag(change)
+                                        change.consume()
+                                    }
+                                }
+                            }
                         }
                         .then(
                             if (instantWords == null && screenshot != null && !isEntityExtractMode) {
@@ -2773,26 +2794,47 @@ fun CircleToSearchScreen(
             // On-Demand Tap-to-Crop Image capture layer (active ONLY when user arms the image button).
             // Sits above WordSelectionOverlay (0f) so tapping text inside a thumbnail still crops the image,
             // and below Top/Bottom bars (2000f) so tapping the button again or Close exits cleanly.
-            if (isSmartImagePickMode && screenshot != null && !isTranslatorMode && !isEntityExtractMode) {
+            if ((isSmartImagePickMode || isPickDragActive) && screenshot != null && !isTranslatorMode && !isEntityExtractMode) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
                         .zIndex(1900f)
                         .pointerInput(screenshot) {
-                            detectTapGestures(
-                                onTap = { offset -> handleSmartImagePickTap(offset) },
-                                onLongPress = { offset -> handleSmartImagePickTap(offset) },
-                            )
-                        }
-                        .pointerInput(screenshot) {
-                            // Dragging a blue corner handle resizes the crop box;
-                            // scribbling or drawing anywhere else immediately turns Image Picker OFF and executes the draw/scribble.
-                            detectDragGestures(
-                                onDragStart = { beginCircleDrag(it) },
-                                onDrag = { change, _ -> moveCircleDrag(change) },
-                                onDragEnd = { endCircleDrag() },
-                                onDragCancel = { currentPathPoints.clear() },
-                            )
+                            val dragSlop = min(viewConfiguration.touchSlop * 0.45f, 6.dp.toPx())
+                            awaitEachGesture {
+                                val down = awaitFirstDown(requireUnconsumed = false)
+                                var dragging = false
+                                try {
+                                    while (true) {
+                                        val event = awaitPointerEvent()
+                                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                        if (!dragging) {
+                                            if (!change.pressed) {
+                                                // Clean tap in Image Picker mode -> crop tapped image
+                                                handleSmartImagePickTap(down.position)
+                                                break
+                                            }
+                                            if ((change.position - down.position).getDistance() > dragSlop) {
+                                                dragging = true
+                                                isPickDragActive = true
+                                                // Start from exact down.position so zero early scribble pixels are lost
+                                                beginCircleDrag(down.position)
+                                                moveCircleDrag(change)
+                                                change.consume()
+                                            }
+                                        } else {
+                                            if (!change.pressed) {
+                                                endCircleDrag()
+                                                break
+                                            }
+                                            moveCircleDrag(change)
+                                            change.consume()
+                                        }
+                                    }
+                                } finally {
+                                    isPickDragActive = false
+                                }
+                            }
                         }
                 )
             }
