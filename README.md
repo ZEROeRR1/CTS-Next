@@ -17,6 +17,7 @@
 - **Compact Mini-Dock:** Pin removed; single Material 3 pill (`Text`, `Select`, `Translate`, `Image`, `Share`, `Save`, `Search`).
 - **Region-Only Translate:** Translate just the selected box.
 - **Strict Ask-Only Search:** Local until you tap **Search**.
+- **added image picker** auto pick and crop image ,no need to fiddle around 
 - **Hold-to-Arm Image Picker:** Hold to crop, tap to switch images, scribble/draw to exit.
 - **Auto-Close Actions:** Overlay closes automatically after copy, share, save, QR, or entity taps.
 - **Faster & Cleaner:** Trimmed animations and async cache sweep.
