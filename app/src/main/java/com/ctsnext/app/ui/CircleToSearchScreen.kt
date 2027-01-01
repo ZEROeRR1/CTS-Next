@@ -1542,6 +1542,7 @@ fun CircleToSearchScreen(
             } else {
                 com.ctsnext.app.AssistantTranslateOverlay.close()
             }
+            onClose()
             return@BackHandler
         }
         val currentWebView = webViews[selectedEngine]
@@ -1570,6 +1571,7 @@ fun CircleToSearchScreen(
                 service?.setTranslatorGestureAlpha(fade)
             }
             service?.closeTranslateOverlay()
+            onClose()
         } catch (_: java.util.concurrent.CancellationException) {
             // Gesture cancelled — restore the overlay windows.
             service?.setTranslatorGestureAlpha(1f)

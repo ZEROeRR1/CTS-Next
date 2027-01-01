@@ -44,7 +44,11 @@ import androidx.compose.ui.res.stringResource
 import com.ctsnext.app.R
 import com.ctsnext.app.data.SearchEngine
 import com.ctsnext.app.utils.UIPreferences
+import android.content.Context
 import com.ctsnext.app.ui.components.UnifiedSearchMethodSelector
+import dev.davidv.translator.TranslatorApplication
+import dev.davidv.translator.languageNameComparator
+import dev.davidv.translator.localizedName
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -54,6 +58,29 @@ fun SettingsScreen(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     
+    val context = LocalContext.current
+    val appPrefs = remember(context) { context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE) }
+    var defaultTranslateLangCode by remember {
+        mutableStateOf(appPrefs.getString("default_translate_target_lang", "") ?: "")
+    }
+    var showTranslateLangDialog by remember { mutableStateOf(false) }
+    val availableTranslateLanguages = remember(context) {
+        val app = context.applicationContext as? TranslatorApplication
+        val catalog = runCatching { app?.languageCatalog }.getOrNull()
+        catalog?.languageRows
+            ?.map { it.language }
+            ?.sortedWith(compareBy(languageNameComparator()) { it.localizedName() })
+            ?: emptyList()
+    }
+    val selectedTranslateLangLabel = remember(defaultTranslateLangCode, availableTranslateLanguages) {
+        if (defaultTranslateLangCode.isBlank()) {
+            "App default"
+        } else {
+            availableTranslateLanguages.find { it.code == defaultTranslateLangCode }?.localizedName()
+                ?: defaultTranslateLangCode.uppercase()
+        }
+    }
+
     var showFriendlyMessages by remember { mutableStateOf(uiPreferences.isShowFriendlyMessages()) }
     val initialOrderString = uiPreferences.getSearchEngineOrder()
     val allEngines = SearchEngine.values()
@@ -117,6 +144,35 @@ fun SettingsScreen(
                 checked = showFriendlyMessages,
                 onCheckedChange = { showFriendlyMessages = it }
             )
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { showTranslateLangDialog = true }
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Translate,
+                    contentDescription = null,
+                    modifier = Modifier.size(24.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.width(16.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(text = "Default translation language", style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        text = selectedTranslateLangLabel,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Icon(
+                    imageVector = Icons.Default.ChevronRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
 
             Spacer(modifier = Modifier.height(16.dp))
 
@@ -200,6 +256,63 @@ fun SettingsScreen(
                 }
             }
         }
+    }
+
+    if (showTranslateLangDialog) {
+        AlertDialog(
+            onDismissRequest = { showTranslateLangDialog = false },
+            title = { Text("Default translation language") },
+            text = {
+                LazyColumn(modifier = Modifier.heightIn(max = 360.dp)) {
+                    item {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    defaultTranslateLangCode = ""
+                                    appPrefs.edit().remove("default_translate_target_lang").apply()
+                                    showTranslateLangDialog = false
+                                }
+                                .padding(vertical = 12.dp, horizontal = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(
+                                selected = defaultTranslateLangCode.isBlank(),
+                                onClick = null
+                            )
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Text("App default", style = MaterialTheme.typography.bodyLarge)
+                        }
+                    }
+                    itemsIndexed(availableTranslateLanguages) { _, lang ->
+                        val isSelected = lang.code == defaultTranslateLangCode
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    defaultTranslateLangCode = lang.code
+                                    appPrefs.edit().putString("default_translate_target_lang", lang.code).apply()
+                                    showTranslateLangDialog = false
+                                }
+                                .padding(vertical = 10.dp, horizontal = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(
+                                selected = isSelected,
+                                onClick = null
+                            )
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Text(lang.localizedName(), style = MaterialTheme.typography.bodyLarge)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showTranslateLangDialog = false }) {
+                    Text("Close")
+                }
+            }
+        )
     }
 }
 
