@@ -12,14 +12,14 @@
 
 ## What's New in CTS Next
 
-- **Zero-Root Native Trigger (LSPosed)**: Native nav-pill and Quick Tap launch via `system_server` with zero `su` access and stock `FLAG_SECURE` intact.
-- **Instant Live Toggle**: Switch between CTS Next and stock Google CTS anytime in **Triggers** without rebooting.
-- **Compact Option 2A Mini-Dock**: Removed **Pin** and unified actions into one adaptive Material 3 pill (`Text`, `Select`, `Translate`, `Image`, `Share`, `Save`, `Search`).
-- **Dual Text & Image Copy**: Draw any shape to copy detected text, adjust word handles, translate only that region, or copy the cropped image directly to clipboard.
-- **Strict Ask-Only Search**: Everything stays local until you explicitly tap **Search**.
-- **Hold-to-Arm Image Picker & Auto-Switch**: Hold any photo to crop and arm single-tap switching across images; scribble or draw anywhere to exit automatically.
-- **Auto-Close After Actions**: Automatically dismisses the overlay after copying, sharing, saving, or opening QR/entity links.
-- **Faster Launch & Animations**: Async cookie/cache cleanup, zero-copy screenshot handoff, and trimmed overlay animations.
+- **Zero-Root LSPosed Trigger:** Native nav-pill & Quick Tap launch, `FLAG_SECURE` intact.
+- **Live Trigger Toggle:** Switch between CTS Next and stock Google CTS without rebooting.
+- **Compact Mini-Dock:** Pin removed; single Material 3 pill (`Text`, `Select`, `Translate`, `Image`, `Share`, `Save`, `Search`).
+- **Region-Only Translate:** Translate just the selected box.
+- **Strict Ask-Only Search:** Local until you tap **Search**.
+- **Hold-to-Arm Image Picker:** Hold to crop, tap to switch images, scribble/draw to exit.
+- **Auto-Close Actions:** Overlay closes automatically after copy, share, save, QR, or entity taps.
+- **Faster & Cleaner:** Trimmed animations and async cache sweep.
 
 ---
 
