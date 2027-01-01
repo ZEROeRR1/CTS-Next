@@ -127,6 +127,20 @@ class OverlayActivity : ComponentActivity() {
             } catch (e: Exception) {
                 android.util.Log.e("LensDiag", "cookie clear failed: $e")
             }
+            // Smart cache sweep: remove stale copied/shared PNGs older than 10 minutes
+            // without ever breaking a recent clipboard paste or active share sheet.
+            runCatching {
+                val cutoff = System.currentTimeMillis() - 10L * 60L * 1000L
+                cacheDir?.listFiles()?.forEach { f ->
+                    if (f.isFile &&
+                        (f.name.startsWith("clipboard_selection_") || f.name.startsWith("selection_")) &&
+                        f.name.endsWith(".png") &&
+                        f.lastModified() < cutoff
+                    ) {
+                        f.delete()
+                    }
+                }
+            }
         }
     }
 
