@@ -225,6 +225,7 @@ fun WordSelectionOverlay(
   pendingSelectRegion: android.graphics.Rect? = null,
   onSelectRegionHandled: () -> Unit = {},
   onActionCompleted: (() -> Unit)? = null,
+  onLongPress: ((Offset) -> Unit)? = null,
 ) {
   val context = LocalContext.current
   val view = LocalView.current
@@ -247,6 +248,7 @@ fun WordSelectionOverlay(
   val scaleState = rememberUpdatedState(scale)
   val onSearchTextState = rememberUpdatedState(onSearchText)
   val onActionCompletedState = rememberUpdatedState(onActionCompleted)
+  val onLongPressState = rememberUpdatedState(onLongPress)
 
   val hasSelection = selStart != null && selEnd != null
   // Tell the host when a selection starts or is cleared — e.g. Circle to Search hides its
@@ -458,23 +460,33 @@ fun WordSelectionOverlay(
               // anchors a selection and dragging extends it word-by-word.
               var moved = false
               var anchored = false
+              var longPressed = false
               val downWord = wordAt(down.position)
+              val lpTimeout = android.view.ViewConfiguration.getLongPressTimeout().toLong()
               while (true) {
                 val event = awaitPointerEvent()
                 val change = event.changes.firstOrNull { it.id == down.id } ?: break
                 if (!change.pressed) break
                 if (!moved && (change.position - down.position).getDistance() > slop) moved = true
-                if (!anchored && longPressDrag && !moved &&
-                  downWord != null &&
-                  change.uptimeMillis - down.uptimeMillis >=
-                    android.view.ViewConfiguration.getLongPressTimeout()
+                if (!anchored && !longPressed && !moved &&
+                  change.uptimeMillis - down.uptimeMillis >= lpTimeout
                 ) {
-                  anchored = true
-                  dragging = true
-                  haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                  selStart = downWord
-                  selEnd = downWord
-                  recomputeRect()
+                  val lpCb = onLongPressState.value
+                  if (lpCb != null) {
+                    longPressed = true
+                    change.consume()
+                    selStart = null
+                    selEnd = null
+                    lpCb(down.position)
+                    break
+                  } else if (longPressDrag && downWord != null) {
+                    anchored = true
+                    dragging = true
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    selStart = downWord
+                    selEnd = downWord
+                    recomputeRect()
+                  }
                 }
                 if (!anchored) continue
                 change.consume()
@@ -498,7 +510,7 @@ fun WordSelectionOverlay(
               if (anchored) {
                 dragging = false
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) magnifier?.dismiss()
-              } else if (!moved) {
+              } else if (!longPressed && !moved) {
                 val w = wordAt(down.position)
                 selStart = w
                 selEnd = w
