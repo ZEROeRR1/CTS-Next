@@ -45,6 +45,10 @@ import androidx.compose.material.icons.filled.QrCode
 import androidx.compose.material.icons.filled.ShoppingBag
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.SearchOff
+import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
@@ -157,11 +161,24 @@ fun QrCodeResultSheet(
 
     Surface(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-        shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        tonalElevation = 6.dp, shadowElevation = 12.dp
+        shape = RoundedCornerShape(28.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.98f),
+        tonalElevation = 6.dp,
+        shadowElevation = 12.dp,
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+        )
     ) {
-        Column(modifier = Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(
+                modifier = Modifier
+                    .padding(bottom = 12.dp)
+                    .width(36.dp)
+                    .height(4.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f))
+            )
             // Header Row
             Row(modifier = Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.QrCode, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
@@ -198,7 +215,7 @@ fun QrCodeResultSheet(
                         contentPadding = PaddingValues(horizontal = 16.dp),
                         pageSpacing = 12.dp
                     ) { page ->
-                        QrResultContent(context, results[page].result)
+                        QrResultContent(context, results[page].result, onDismiss)
                     }
                     
                     if (results.size > 1) {
@@ -246,118 +263,135 @@ fun ScanningIndicator(scanlineY: Float) {
 
 @Composable
 fun NotFoundContent() {
-    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(vertical = 4.dp)) {
-        Text("🔎", fontSize = 32.sp)
-        Spacer(Modifier.height(8.dp))
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(vertical = 8.dp)) {
+        QrIconBadge(Icons.Default.SearchOff)
+        Spacer(Modifier.height(10.dp))
         Text(stringResource(R.string.qr_not_found), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
     }
 }
 
 @Composable
-fun QrResultContent(context: Context, result: QrResult) {
-    Box(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
-        when (result) {
-            is QrResult.Url       -> UrlResult(context, result)
-            is QrResult.WiFi      -> WifiResult(context, result)
-            is QrResult.Phone     -> PhoneResult(context, result)
-            is QrResult.Product   -> ProductResult(context, result)
-            is QrResult.VCard     -> VCardResult(context, result)
-            is QrResult.GeoPoint  -> GeoResult(context, result)
-            is QrResult.PlainText -> PlainTextResult(context, result)
+private fun QrIconBadge(icon: androidx.compose.ui.graphics.vector.ImageVector) {
+    Surface(
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.primaryContainer,
+        modifier = Modifier.size(56.dp)
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(icon, null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(28.dp))
         }
     }
 }
 
 @Composable
-private fun UrlResult(context: Context, result: QrResult.Url) {
+fun QrResultContent(context: Context, result: QrResult, onActionDone: () -> Unit = {}) {
+    Box(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
+        when (result) {
+            is QrResult.Url       -> UrlResult(context, result, onActionDone)
+            is QrResult.WiFi      -> WifiResult(context, result, onActionDone)
+            is QrResult.Phone     -> PhoneResult(context, result, onActionDone)
+            is QrResult.Product   -> ProductResult(context, result, onActionDone)
+            is QrResult.VCard     -> VCardResult(context, result, onActionDone)
+            is QrResult.GeoPoint  -> GeoResult(context, result, onActionDone)
+            is QrResult.PlainText -> PlainTextResult(context, result, onActionDone)
+        }
+    }
+}
+
+@Composable
+private fun UrlResult(context: Context, result: QrResult.Url, onActionDone: () -> Unit) {
     val toastCannotOpenLink = stringResource(R.string.toast_cannot_open_link)
     val toastCopied = stringResource(R.string.toast_copied)
     val qrActionOpenLink = stringResource(R.string.qr_action_open_link)
     val qrActionCopy = stringResource(R.string.qr_action_copy)
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text("🔗", fontSize = 42.sp)
-        Spacer(Modifier.height(4.dp))
+        QrIconBadge(Icons.Default.Link)
+        Spacer(Modifier.height(10.dp))
         Text(result.displayUrl.substringBefore("/"), style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
         Text(
             text = result.displayUrl,
             style = MaterialTheme.typography.labelSmall.copy(
-                color = Color(0xFF1A73E8), 
+                color = MaterialTheme.colorScheme.primary,
                 textDecoration = TextDecoration.Underline
             ),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.clickable { openUrl(context, result.url, toastCannotOpenLink) }.padding(2.dp)
+            modifier = Modifier.clickable { openUrl(context, result.url, toastCannotOpenLink); onActionDone() }.padding(2.dp)
         )
-        Spacer(Modifier.height(20.dp))
-        ActionRow { PrimaryAction(qrActionOpenLink) { openUrl(context, result.url, toastCannotOpenLink) }; SecondaryAction(qrActionCopy) { copyToClipboard(context, "URL", result.url, toastCopied) } }
+        Spacer(Modifier.height(18.dp))
+        ActionRow {
+            PrimaryAction(qrActionOpenLink) { openUrl(context, result.url, toastCannotOpenLink); onActionDone() }
+            SecondaryAction(qrActionCopy) { copyToClipboard(context, "URL", result.url, toastCopied); onActionDone() }
+        }
     }
 }
 
 @Composable
-private fun WifiResult(context: Context, result: QrResult.WiFi) {
+private fun WifiResult(context: Context, result: QrResult.WiFi, onActionDone: () -> Unit) {
     val qrActionCopyPass = stringResource(R.string.qr_action_copy_pass)
     val toastCopied = stringResource(R.string.toast_copied)
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Icon(Icons.Default.Wifi, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(40.dp))
-        Spacer(Modifier.height(6.dp))
+        QrIconBadge(Icons.Default.Wifi)
+        Spacer(Modifier.height(10.dp))
         Text(result.ssid, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
         Text("${result.security}${if (result.password != null) " · ${result.password}" else ""}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.height(20.dp))
-        ActionRow { if (result.password != null) PrimaryAction(qrActionCopyPass) { copyToClipboard(context, "WiFi Password", result.password, toastCopied) } }
+        Spacer(Modifier.height(18.dp))
+        ActionRow { if (result.password != null) PrimaryAction(qrActionCopyPass) { copyToClipboard(context, "WiFi Password", result.password, toastCopied); onActionDone() } }
     }
 }
 
 @Composable
-private fun PhoneResult(context: Context, result: QrResult.Phone) {
+private fun PhoneResult(context: Context, result: QrResult.Phone, onActionDone: () -> Unit) {
     val toastCannotOpenLink = stringResource(R.string.toast_cannot_open_link)
     val toastCopied = stringResource(R.string.toast_copied)
     val qrActionCall = stringResource(R.string.qr_action_call)
     val qrActionSms = stringResource(R.string.qr_action_sms)
     val qrActionCopy = stringResource(R.string.qr_action_copy)
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Icon(Icons.Default.Phone, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(40.dp))
-        Spacer(Modifier.height(6.dp))
+        QrIconBadge(Icons.Default.Phone)
+        Spacer(Modifier.height(10.dp))
         Text(result.number, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(18.dp))
         ActionRow {
-            PrimaryAction(qrActionCall) { openUrl(context, "tel:${result.number}", toastCannotOpenLink) }
-            SecondaryAction(qrActionSms) { openUrl(context, "sms:${result.number}", toastCannotOpenLink) }
-            SecondaryAction(qrActionCopy) { copyToClipboard(context, "Phone", result.number, toastCopied) }
+            PrimaryAction(qrActionCall) { openUrl(context, "tel:${result.number}", toastCannotOpenLink); onActionDone() }
+            SecondaryAction(qrActionSms) { openUrl(context, "sms:${result.number}", toastCannotOpenLink); onActionDone() }
+            SecondaryAction(qrActionCopy) { copyToClipboard(context, "Phone", result.number, toastCopied); onActionDone() }
         }
     }
 }
 
 @Composable
-private fun ProductResult(context: Context, result: QrResult.Product) {
+private fun ProductResult(context: Context, result: QrResult.Product, onActionDone: () -> Unit) {
     val toastCannotOpenLink = stringResource(R.string.toast_cannot_open_link)
     val toastCopied = stringResource(R.string.toast_copied)
     val qrActionAmazon = stringResource(R.string.qr_action_amazon)
     val qrActionGoogle = stringResource(R.string.qr_action_google)
     val qrActionCopy = stringResource(R.string.qr_action_copy)
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Icon(Icons.Default.ShoppingBag, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(40.dp))
-        Spacer(Modifier.height(6.dp))
+        QrIconBadge(Icons.Default.ShoppingBag)
+        Spacer(Modifier.height(10.dp))
         Text(result.barcode, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(18.dp))
         ActionRow {
-            PrimaryAction(qrActionAmazon) { openUrl(context, "https://www.amazon.com/s?k=${result.barcode}", toastCannotOpenLink) }
-            SecondaryAction(qrActionGoogle) { openUrl(context, "https://www.google.com/search?q=${result.barcode}", toastCannotOpenLink) }
-            SecondaryAction(qrActionCopy) { copyToClipboard(context, "Barcode", result.barcode, toastCopied) }
+            PrimaryAction(qrActionAmazon) { openUrl(context, "https://www.amazon.com/s?k=${result.barcode}", toastCannotOpenLink); onActionDone() }
+            SecondaryAction(qrActionGoogle) { openUrl(context, "https://www.google.com/search?q=${result.barcode}", toastCannotOpenLink); onActionDone() }
+            SecondaryAction(qrActionCopy) { copyToClipboard(context, "Barcode", result.barcode, toastCopied); onActionDone() }
         }
     }
 }
 
 @Composable
-private fun VCardResult(context: Context, result: QrResult.VCard) {
+private fun VCardResult(context: Context, result: QrResult.VCard, onActionDone: () -> Unit) {
     val toastCopied = stringResource(R.string.toast_copied)
     val qrActionCopy = stringResource(R.string.qr_action_copy)
     val saveLabel = stringResource(R.string.save)
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text("👤", fontSize = 42.sp)
+        QrIconBadge(Icons.Default.Person)
+        Spacer(Modifier.height(10.dp))
         if (result.name != null) Text(result.name, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
         val sub = listOfNotNull(result.phone, result.email).joinToString(" · ")
         if (sub.isNotEmpty()) Text(sub, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(18.dp))
         ActionRow {
             PrimaryAction(saveLabel) {
                 context.startActivity(Intent(Intent.ACTION_INSERT).apply {
@@ -367,53 +401,54 @@ private fun VCardResult(context: Context, result: QrResult.VCard) {
                     result.email?.let { putExtra(ContactsContract.Intents.Insert.EMAIL, it) }
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 })
+                onActionDone()
             }
-            SecondaryAction(qrActionCopy) { copyToClipboard(context, "Contact", result.raw, toastCopied) }
+            SecondaryAction(qrActionCopy) { copyToClipboard(context, "Contact", result.raw, toastCopied); onActionDone() }
         }
     }
 }
 
 @Composable
-private fun GeoResult(context: Context, result: QrResult.GeoPoint) {
+private fun GeoResult(context: Context, result: QrResult.GeoPoint, onActionDone: () -> Unit) {
     val coord = "%.4f, %.4f".format(result.lat, result.lng)
     val toastCannotOpenLink = stringResource(R.string.toast_cannot_open_link)
     val toastCopied = stringResource(R.string.toast_copied)
     val qrActionMaps = stringResource(R.string.qr_action_maps)
     val qrActionCopy = stringResource(R.string.qr_action_copy)
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Icon(Icons.Default.LocationOn, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(40.dp))
-        Spacer(Modifier.height(6.dp))
+        QrIconBadge(Icons.Default.LocationOn)
+        Spacer(Modifier.height(10.dp))
         Text(coord, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(18.dp))
         ActionRow {
-            PrimaryAction(qrActionMaps) { openUrl(context, "geo:${result.lat},${result.lng}?q=${result.lat},${result.lng}", toastCannotOpenLink) }
-            SecondaryAction(qrActionCopy) { copyToClipboard(context, "Coordinates", coord, toastCopied) }
+            PrimaryAction(qrActionMaps) { openUrl(context, "geo:${result.lat},${result.lng}?q=${result.lat},${result.lng}", toastCannotOpenLink); onActionDone() }
+            SecondaryAction(qrActionCopy) { copyToClipboard(context, "Coordinates", coord, toastCopied); onActionDone() }
         }
     }
 }
 
 @Composable
-private fun PlainTextResult(context: Context, result: QrResult.PlainText) {
+private fun PlainTextResult(context: Context, result: QrResult.PlainText, onActionDone: () -> Unit) {
     val toastCannotOpenLink = stringResource(R.string.toast_cannot_open_link)
     val toastCopied = stringResource(R.string.toast_copied)
     val qrActionSearch = stringResource(R.string.qr_action_search)
     val qrActionCopy = stringResource(R.string.qr_action_copy)
     val qrActionTranslate = stringResource(R.string.qr_action_translate)
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text("📝", fontSize = 42.sp)
-        Spacer(Modifier.height(4.dp))
+        QrIconBadge(Icons.Default.TextFields)
+        Spacer(Modifier.height(10.dp))
         Text(
-            text = "\"${result.text}\"", 
-            style = MaterialTheme.typography.bodySmall.copy(lineHeight = 18.sp), 
-            maxLines = 3, 
+            text = ""${result.text}"",
+            style = MaterialTheme.typography.bodySmall.copy(lineHeight = 18.sp),
+            maxLines = 3,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = 8.dp)
         )
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(18.dp))
         ActionRow {
-            PrimaryAction(qrActionSearch) { openUrl(context, "https://www.google.com/search?q=${Uri.encode(result.text)}", toastCannotOpenLink) }
-            SecondaryAction(qrActionCopy) { copyToClipboard(context, "Text", result.text, toastCopied) }
-            SecondaryAction(qrActionTranslate) { openUrl(context, "https://translate.google.com/?text=${Uri.encode(result.text)}", toastCannotOpenLink) }
+            PrimaryAction(qrActionSearch) { openUrl(context, "https://www.google.com/search?q=${Uri.encode(result.text)}", toastCannotOpenLink); onActionDone() }
+            SecondaryAction(qrActionCopy) { copyToClipboard(context, "Text", result.text, toastCopied); onActionDone() }
+            SecondaryAction(qrActionTranslate) { openUrl(context, "https://translate.google.com/?text=${Uri.encode(result.text)}", toastCannotOpenLink); onActionDone() }
         }
     }
 }
@@ -425,10 +460,10 @@ private fun ActionRow(content: @Composable () -> Unit) {
 
 @Composable
 private fun PrimaryAction(label: String, onClick: () -> Unit) {
-    Button(onClick = onClick, shape = RoundedCornerShape(12.dp), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp), modifier = Modifier.height(44.dp)) { Text(label, style = MaterialTheme.typography.labelMedium) }
+    Button(onClick = onClick, shape = CircleShape, contentPadding = PaddingValues(horizontal = 18.dp, vertical = 6.dp), modifier = Modifier.height(42.dp)) { Text(label, style = MaterialTheme.typography.labelLarge) }
 }
 
 @Composable
 private fun SecondaryAction(label: String, onClick: () -> Unit) {
-    FilledTonalButton(onClick = onClick, shape = RoundedCornerShape(12.dp), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp), modifier = Modifier.height(44.dp)) { Text(label, style = MaterialTheme.typography.labelMedium) }
+    FilledTonalButton(onClick = onClick, shape = CircleShape, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp), modifier = Modifier.height(42.dp)) { Text(label, style = MaterialTheme.typography.labelLarge) }
 }
