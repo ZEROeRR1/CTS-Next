@@ -11,7 +11,10 @@
 ---
 
 ## What's New in CTS Next
-
+- **Added specific region translate**
+- **performance optimization**
+- **Native search behaviour**
+- **Ui changed to match native Google cts**
 - **Zero-Root LSPosed Trigger:** Native nav-pill & Quick Tap launch, `FLAG_SECURE` intact.
 - **Live Trigger Toggle:** Switch between CTS Next and stock Google CTS without rebooting.
 - **Compact Mini-Dock:** Pin removed; single Material 3 pill (`Text`, `Select`, `Translate`, `Image`, `Share`, `Save`, `Search`).
