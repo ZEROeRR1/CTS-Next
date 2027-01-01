@@ -462,22 +462,32 @@ fun WordSelectionOverlay(
               var anchored = false
               var longPressed = false
               val downWord = wordAt(down.position)
-              val lpTimeout = android.view.ViewConfiguration.getLongPressTimeout().toLong()
+              val lpTimeout = min(android.view.ViewConfiguration.getLongPressTimeout().toLong(), 300L)
+              val downStartMs = android.os.SystemClock.uptimeMillis()
               while (true) {
-                val event = awaitPointerEvent()
-                val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                if (!change.pressed) break
-                if (!moved && (change.position - down.position).getDistance() > slop) moved = true
-                if (!anchored && !longPressed && !moved &&
-                  change.uptimeMillis - down.uptimeMillis >= lpTimeout
-                ) {
-                  val lpCb = onLongPressState.value
+                val lpCb = onLongPressState.value
+                val waitingForHold = !anchored && !longPressed && !moved &&
+                  (lpCb != null || (longPressDrag && downWord != null))
+                val event = if (waitingForHold) {
+                  val remaining = lpTimeout - (android.os.SystemClock.uptimeMillis() - downStartMs)
+                  if (remaining <= 0L) null else withTimeoutOrNull(remaining) { awaitPointerEvent() }
+                } else {
+                  awaitPointerEvent()
+                }
+                if (event == null) {
+                  // Hold timer expired while finger stayed still — fire immediately!
                   if (lpCb != null) {
                     longPressed = true
-                    change.consume()
                     selStart = null
                     selEnd = null
                     lpCb(down.position)
+                    // Drain until finger lifts so release doesn't trigger another gesture
+                    while (true) {
+                      val upEv = awaitPointerEvent()
+                      val upCh = upEv.changes.firstOrNull { it.id == down.id } ?: break
+                      upCh.consume()
+                      if (!upCh.pressed) break
+                    }
                     break
                   } else if (longPressDrag && downWord != null) {
                     anchored = true
@@ -487,7 +497,11 @@ fun WordSelectionOverlay(
                     selEnd = downWord
                     recomputeRect()
                   }
+                  continue
                 }
+                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                if (!change.pressed) break
+                if (!moved && (change.position - down.position).getDistance() > slop) moved = true
                 if (!anchored) continue
                 change.consume()
                 val anchor = selStart
