@@ -27,7 +27,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ctsnext.app.R
-import com.ctsnext.app.ui.components.DonateBottomSheet
 import com.ctsnext.app.utils.UIPreferences
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -47,7 +46,6 @@ fun AboutSettingsScreen(
 
     var showFriendlyMessages by remember { mutableStateOf(uiPreferences.isShowFriendlyMessages()) }
     var hapticsEnabled by remember { mutableStateOf(appPrefs.getBoolean("haptics_enabled", true)) }
-    var showDonateSheet by remember { mutableStateOf(false) }
     var defaultTranslateLangCode by remember {
         mutableStateOf(appPrefs.getString("default_translate_target_lang", "") ?: "")
     }
@@ -310,26 +308,30 @@ fun AboutSettingsScreen(
 
                     HorizontalDivider(modifier = Modifier.padding(start = 56.dp), thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
 
-                    // Upstream attribution
+                    // Original base attribution
                     AboutLinkRow(
                         icon = Icons.Default.Info,
                         title = stringResource(R.string.about_credits_title),
-                        subtitle = "Forked from CTS-Extended (AKS-Labs/CircleToSearch)",
+                        subtitle = "Based on AKS-Labs/CircleToSearch",
                         onClick = {
                             runCatching {
-                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/codingsenpi/CTS-Extended")))
+                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/AKS-Labs/CircleToSearch")))
                             }
                         }
                     )
 
                     HorizontalDivider(modifier = Modifier.padding(start = 56.dp), thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
 
-                    // Donate
+                    // Telegram
                     AboutLinkRow(
-                        icon = Icons.Default.FavoriteBorder,
-                        title = stringResource(R.string.btn_donate),
-                        subtitle = stringResource(R.string.about_donate_subtitle),
-                        onClick = { showDonateSheet = true }
+                        icon = Icons.Default.Send,
+                        title = "Telegram",
+                        subtitle = "@RealZeroErr",
+                        onClick = {
+                            runCatching {
+                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/RealZeroErr")))
+                            }
+                        }
                     )
                 }
             }
@@ -386,17 +388,7 @@ fun AboutSettingsScreen(
         )
     }
 
-    if (showDonateSheet) {
-        DonateBottomSheet(
-            onDismiss = { showDonateSheet = false },
-            onDonateOptionSelected = { url ->
-                runCatching {
-                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-                }
-                showDonateSheet = false
-            }
-        )
-    }
+
 }
 
 @Composable
