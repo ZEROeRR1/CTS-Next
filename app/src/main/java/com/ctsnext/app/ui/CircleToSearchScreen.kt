@@ -1598,9 +1598,26 @@ fun CircleToSearchScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(800.dp)
-                        .background(sheetBgColor, RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
+                        .background(sheetBgColor, RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
                 ) {
-                Spacer(modifier = Modifier.height(16.dp))
+                // Native Material 3 drag handle
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 10.dp, bottom = 6.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .width(36.dp)
+                            .height(4.dp)
+                            .clip(CircleShape)
+                            .background(
+                                if (isDarkMode) Color.White.copy(alpha = 0.28f)
+                                else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
+                            )
+                    )
+                }
 
                 // Tabs - Polished UI
                 ScrollableTabRow(
@@ -1638,20 +1655,24 @@ fun CircleToSearchScreen(
                                     ),
                                     modifier = Modifier
                                         .background(
-                                            if (isDarkMode) {
-                                                if (selected) Color(0xFF2C2C2C) else Color(0xFF1E1E1E)
+                                            if (selected) {
+                                                if (isDarkMode) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+                                                else MaterialTheme.colorScheme.secondaryContainer
                                             } else {
-                                                pageBackgroundColor
+                                                if (isDarkMode) Color(0xFF222226)
+                                                else MaterialTheme.colorScheme.surfaceContainerLow
                                             },
-                                            RoundedCornerShape(16.dp)
+                                            CircleShape
                                         )
                                         .border(
                                              width = 1.dp,
                                              color = if (selected) {
-                                                 if (isDarkMode) MaterialTheme.colorScheme.primary.copy(alpha = 0.7f)
-                                                 else MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
-                                             } else Color.Transparent,
-                                             shape = RoundedCornerShape(16.dp)
+                                                 MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)
+                                             } else {
+                                                 if (isDarkMode) Color.White.copy(alpha = 0.08f)
+                                                 else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+                                             },
+                                             shape = CircleShape
                                         )
                                         .padding(horizontal = 16.dp, vertical = 8.dp),
                                     color = if (selected) {
@@ -1965,23 +1986,37 @@ fun CircleToSearchScreen(
                         alpha = if (isTranslatorMode) 0f else 1f
                         compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen
                     }) {
-                        val dimAlpha = 0.14f
+                        // Native Google CTS dynamic scrim: airy when idle, deeper when a crop is punched out
+                        val cropProgress = if (selectionRect != null) selectionAnim.value else 0f
+                        val dimAlpha = 0.12f + (0.30f * cropProgress)
 
-                        // 1. Draw plain neutral dim (Google Circle to Search style)
                         drawRect(Color.Black.copy(alpha = dimAlpha))
-                        
-                        // 2. Clear selection area if it exists
+
+                        // Subtle top & bottom edge scrims for icon legibility on bright screens
+                        drawRect(
+                            brush = Brush.verticalGradient(
+                                colors = listOf(Color.Black.copy(alpha = 0.34f), Color.Transparent),
+                                startY = 0f,
+                                endY = size.height * 0.14f
+                            )
+                        )
+                        drawRect(
+                            brush = Brush.verticalGradient(
+                                colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.28f)),
+                                startY = size.height * 0.84f,
+                                endY = size.height
+                            )
+                        )
+
+                        // Clear selection area cleanly so the cropped image stays 100% vivid
                         if (selectionRect != null && selectionAnim.value > 0f) {
                             val rect = selectionRect!!
-                            val progress = selectionAnim.value
                             val holeRect = androidx.compose.ui.geometry.Rect(
-                                rect.left.toFloat(), 
-                                rect.top.toFloat(), 
-                                rect.right.toFloat(), 
+                                rect.left.toFloat(),
+                                rect.top.toFloat(),
+                                rect.right.toFloat(),
                                 rect.bottom.toFloat()
                             )
-                            
-                            // Punch the hole
                             drawRoundRect(
                                 color = Color.Transparent,
                                 topLeft = holeRect.topLeft,
@@ -1990,6 +2025,28 @@ fun CircleToSearchScreen(
                                 blendMode = androidx.compose.ui.graphics.BlendMode.Clear
                             )
                         }
+                    }
+
+                    // Native Pixel-style physical-corner rim glow
+                    if (!isTranslatorMode) {
+                        val rimAlpha = if (selectionRect != null) 0.20f else 0.52f
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .border(
+                                    width = 2.dp,
+                                    brush = Brush.sweepGradient(
+                                        colors = listOf(
+                                            Color(0xFF8AB4F8).copy(alpha = rimAlpha),
+                                            Color(0xFFC58AF9).copy(alpha = rimAlpha),
+                                            Color(0xFF81C995).copy(alpha = rimAlpha),
+                                            Color(0xFFFDD663).copy(alpha = rimAlpha),
+                                            Color(0xFF8AB4F8).copy(alpha = rimAlpha)
+                                        )
+                                    ),
+                                    shape = deviceCornerShape
+                                )
+                        )
                     }
                 }
             }
@@ -2007,18 +2064,33 @@ fun CircleToSearchScreen(
                             }
                         }
                         
-                        // Glow (Pixel light blue)
+                        val strokeBrush = Brush.linearGradient(
+                            colors = listOf(
+                                Color(0xFF8AB4F8),
+                                Color(0xFFC58AF9),
+                                Color(0xFF81C995),
+                                Color(0xFF8AB4F8)
+                            )
+                        )
+                        // Outer soft bloom
                         drawPath(
                             path = path,
-                            color = PixelSelectionBlueLight,
-                            style = Stroke(width = 24f, cap = StrokeCap.Round, join = StrokeJoin.Round),
-                            alpha = 0.55f
+                            brush = strokeBrush,
+                            style = Stroke(width = 28f, cap = StrokeCap.Round, join = StrokeJoin.Round),
+                            alpha = 0.32f
                         )
-                        // Core
+                        // Mid luminous halo
+                        drawPath(
+                            path = path,
+                            brush = strokeBrush,
+                            style = Stroke(width = 16f, cap = StrokeCap.Round, join = StrokeJoin.Round),
+                            alpha = 0.65f
+                        )
+                        // Crisp white core
                         drawPath(
                             path = path,
                             color = Color.White,
-                            style = Stroke(width = 10f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+                            style = Stroke(width = 8f, cap = StrokeCap.Round, join = StrokeJoin.Round)
                         )
                     }
 
@@ -2090,30 +2162,23 @@ fun CircleToSearchScreen(
                         }
 
                         val bracketAlpha = progress
-                        val bracketStroke = Stroke(width = 10f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+                        val bracketGlow = Stroke(width = 16f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+                        val bracketStroke = Stroke(width = 9f, cap = StrokeCap.Round, join = StrokeJoin.Round)
 
-                        // Light blue context fill inside selected image/region (Pixel Search style)
+                        // Delicate hairline outline around the crystal-clear punched-out crop
                         drawRoundRect(
-                            color = PixelSelectionBlue,
+                            color = Color.White,
                             topLeft = Offset(left, top),
                             size = Size(width, height),
                             cornerRadius = CornerRadius(cornerRadius),
-                            alpha = 0.24f * progress
+                            style = Stroke(width = 2f),
+                            alpha = 0.50f * progress
                         )
 
-                        // Subtle light blue frame outline
-                        drawRoundRect(
-                            color = PixelSelectionBlueLight,
-                            topLeft = Offset(left, top),
-                            size = Size(width, height),
-                            cornerRadius = CornerRadius(cornerRadius),
-                            style = Stroke(width = 3f),
-                            alpha = 0.65f * progress
-                        )
-
-                        // Draw corner brackets in Pixel light blue
+                        // Native Google CTS luminous white corner brackets with soft ambient glow
                         listOf(tlPath, trPath, brPath, blPath).forEach { p ->
-                            drawPath(p, PixelSelectionBlueLight, style = bracketStroke, alpha = bracketAlpha)
+                            drawPath(p, PixelSelectionBlueLight, style = bracketGlow, alpha = 0.30f * bracketAlpha)
+                            drawPath(p, Color.White, style = bracketStroke, alpha = bracketAlpha)
                         }
                     }
                 }
@@ -2222,52 +2287,42 @@ fun CircleToSearchScreen(
                 ),
                 modifier = Modifier.align(Alignment.TopCenter).zIndex(2000f)
             ) {
+                val topButtonBg = Color(0x88141418)
+                val topButtonBorder = Color.White.copy(alpha = 0.14f)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .statusBarsPadding()
-                        .padding(top = 4.dp, start = 16.dp, end = 16.dp)
+                        .padding(top = 8.dp, start = 16.dp, end = 16.dp)
                         .align(Alignment.TopCenter),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     IconButton(
-                        onClick =
-                            {
-                                haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
-                                onClose()
-                            },
+                        onClick = {
+                            haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                            onClose()
+                        },
                         modifier = Modifier
-                            .background(Color.Gray.copy(alpha = 0.5f), CircleShape)
                             .size(40.dp)
+                            .background(topButtonBg, CircleShape)
+                            .border(1.dp, topButtonBorder, CircleShape)
                     ) {
-                        Icon(Icons.Default.Close, contentDescription = stringResource(R.string.cd_close), tint = Color.White)
-                    }
-                    Spacer(modifier = Modifier.weight(1f))
-                    if (selectedEngine.name == "Google") {
-                        // Si c'est Google, on affiche ta belle typo officielle
-                        Image(
-                            painter = painterResource(id = com.ctsnext.app.R.drawable.googletypo),
-                            contentDescription = stringResource(R.string.cd_google_search),
-                            modifier = Modifier.height(50.dp), // Hauteur ajustable selon ton PNG
-                            colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Color.White)
-                        )
-                    } else {
-                        // Si c'est Bing, Yandex, etc., on garde le texte stylé d'origine
-                        Text(
-                            text = selectedEngine.getDisplayName(context),
-                            style = MaterialTheme.typography.headlineMedium.copy(
-                                fontWeight = FontWeight.Bold,
-                                color = Color.White
-                            )
+                        Icon(
+                            Icons.Default.Close,
+                            contentDescription = stringResource(R.string.cd_close),
+                            tint = Color.White,
+                            modifier = Modifier.size(20.dp)
                         )
                     }
+
                     Spacer(modifier = Modifier.weight(1f))
 
                     // OCR language whitelist button
                     Box(
                         modifier = Modifier
-                            .background(Color.Black.copy(alpha = 0.35f), CircleShape)
-                            .size(40.dp),
+                            .size(40.dp)
+                            .background(topButtonBg, CircleShape)
+                            .border(1.dp, topButtonBorder, CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         IconButton(onClick = {
@@ -2278,7 +2333,7 @@ fun CircleToSearchScreen(
                                 painter = painterResource(id = com.ctsnext.app.R.drawable.ocr),
                                 contentDescription = stringResource(R.string.ocr_lang_button_cd),
                                 tint = Color.White,
-                                modifier = Modifier.size(20.dp)
+                                modifier = Modifier.size(19.dp)
                             )
                         }
                         if (ocrCheckedLanguages.isNotEmpty()) {
@@ -2297,8 +2352,9 @@ fun CircleToSearchScreen(
                     // Action Button (Menu)
                     Box(
                         modifier = Modifier
-                            .background(Color.Black.copy(alpha = 0.35f), CircleShape)
-                            .size(40.dp),
+                            .size(40.dp)
+                            .background(topButtonBg, CircleShape)
+                            .border(1.dp, topButtonBorder, CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         var showMenu by remember { mutableStateOf(false) }
@@ -2432,23 +2488,27 @@ fun CircleToSearchScreen(
                     modifier = Modifier
                         .navigationBarsPadding()
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 14.dp),
-                    shape = RoundedCornerShape(28.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    shadowElevation = 6.dp,
-                    tonalElevation = 3.dp
+                        .padding(horizontal = 12.dp, vertical = 12.dp),
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.96f),
+                    shadowElevation = 10.dp,
+                    tonalElevation = 4.dp,
+                    border = androidx.compose.foundation.BorderStroke(
+                        1.dp,
+                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+                    )
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                            .padding(horizontal = 8.dp, vertical = 7.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(if (smartImageButtonEnabled) 6.dp else 8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         // ── Translate Button (Circle) ─────────────────────────────────
                         Box(
                             modifier = Modifier
-                                .size(48.dp)
+                                .size(44.dp)
                                 .clip(CircleShape)
                                 .background(MaterialTheme.colorScheme.surfaceContainer)
                                 .combinedClickable(
@@ -2499,7 +2559,7 @@ fun CircleToSearchScreen(
                         androidx.compose.material3.Surface(
                             modifier = Modifier
                                 .weight(1f)
-                                .height(48.dp)
+                                .height(44.dp)
                                 .clickable {
                                     haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
                                     if (selectedBitmap != null) {
@@ -2530,28 +2590,42 @@ fun CircleToSearchScreen(
                                     }
                                 },
                             shape = CircleShape,
-                            color = MaterialTheme.colorScheme.surfaceContainer,
-                            tonalElevation = 1.dp
+                            color = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.92f),
+                            tonalElevation = 1.dp,
+                            border = androidx.compose.foundation.BorderStroke(
+                                width = 1.dp,
+                                color = if (isSmartImagePickMode) {
+                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)
+                                } else {
+                                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f)
+                                }
+                            )
                         ) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    .padding(horizontal = 14.dp),
+                                    .padding(horizontal = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Image(
-                                    painter = painterResource(id = com.ctsnext.app.R.drawable.circletosearch),
+                                    painter = painterResource(id = com.ctsnext.app.R.drawable.cts_next_logo),
                                     contentDescription = stringResource(R.string.cd_logo),
-                                    modifier = Modifier.size(26.dp)
+                                    modifier = Modifier
+                                        .size(24.dp)
+                                        .clip(CircleShape)
                                 )
-                                Spacer(modifier = Modifier.width(10.dp))
+                                Spacer(modifier = Modifier.width(9.dp))
                                 Text(
-                                    text = if (isSmartImagePickMode) "Tap an image to crop" else "Circle or tap to search",
+                                    text = if (isSmartImagePickMode) "Tap a photo" else "Search screen",
                                     style = MaterialTheme.typography.bodyMedium.copy(
-                                        fontWeight = FontWeight.Normal,
+                                        fontWeight = FontWeight.Medium,
                                         fontSize = 13.5.sp
                                     ),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+                                    color = if (isSmartImagePickMode) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f)
@@ -2673,7 +2747,7 @@ fun CircleToSearchScreen(
                                     }
                                 }
                             },
-                            modifier = Modifier.size(48.dp),
+                            modifier = Modifier.size(44.dp),
                             colors = IconButtonDefaults.filledTonalIconButtonColors(
                                 containerColor = MaterialTheme.colorScheme.surfaceContainer,
                                 contentColor = MaterialTheme.colorScheme.onSurface
@@ -2693,7 +2767,7 @@ fun CircleToSearchScreen(
                                     haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
                                     showMoreToolsMenu = true
                                 },
-                                modifier = Modifier.size(48.dp),
+                                modifier = Modifier.size(44.dp),
                                 colors = IconButtonDefaults.filledTonalIconButtonColors(
                                     containerColor = MaterialTheme.colorScheme.surfaceContainer,
                                     contentColor = MaterialTheme.colorScheme.onSurface
@@ -2953,13 +3027,13 @@ fun CircleToSearchScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         androidx.compose.material3.Surface(
-                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.97f),
                             shape = CircleShape,
-                            tonalElevation = 4.dp,
-                            shadowElevation = 8.dp,
+                            tonalElevation = 6.dp,
+                            shadowElevation = 10.dp,
                             border = androidx.compose.foundation.BorderStroke(
                                 1.dp,
-                                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
                             )
                         ) {
                             Row(
@@ -3221,11 +3295,11 @@ fun CircleToSearchScreen(
                         // Using a Box with pointerInput to consume taps and prevent circling
                         Box(
                             modifier = Modifier
-                                .offset(x = chipX.dp - 24.dp, y = chipY.dp - 24.dp)
-                                .size(48.dp)
-                                .shadow(6.dp, CircleShape)
-                                .background(Color.White, CircleShape)
-                                .border(1.5.dp, if(isUrl) Color(0xFF1A73E8) else MaterialTheme.colorScheme.primary.copy(alpha = 0.5f), CircleShape)
+                                .offset(x = chipX.dp - 22.dp, y = chipY.dp - 22.dp)
+                                .size(44.dp)
+                                .shadow(8.dp, CircleShape)
+                                .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.96f), CircleShape)
+                                .border(1.5.dp, if(isUrl) PixelSelectionBlueLight else MaterialTheme.colorScheme.primary.copy(alpha = 0.65f), CircleShape)
                                 .pointerInput(qr) {
                                     detectTapGestures {
                                         selectedQrResult = qr
@@ -3255,19 +3329,23 @@ fun CircleToSearchScreen(
                                             showQrSheet = true
                                         }
                                     },
-                                shape = RoundedCornerShape(12.dp),
-                                color = Color.White.copy(alpha = 0.95f),
-                                tonalElevation = 4.dp,
-                                shadowElevation = 4.dp,
-                                border = if(isUrl) androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF1A73E8).copy(alpha = 0.3f)) else null
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.96f),
+                                tonalElevation = 6.dp,
+                                shadowElevation = 6.dp,
+                                border = androidx.compose.foundation.BorderStroke(
+                                    1.dp,
+                                    if (isUrl) PixelSelectionBlueLight.copy(alpha = 0.55f)
+                                    else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+                                )
                             ) {
                                 Text(
                                     text = label,
                                     style = MaterialTheme.typography.labelSmall.copy(
-                                        color = if(isUrl) Color(0xFF1A73E8) else MaterialTheme.colorScheme.onSurface,
-                                        fontWeight = if(isUrl) FontWeight.Bold else FontWeight.Medium
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        fontWeight = FontWeight.SemiBold
                                     ),
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -3305,11 +3383,11 @@ fun CircleToSearchScreen(
                     // Main Chip Icon
                     Box(
                         modifier = Modifier
-                            .offset(x = chipX.dp - 24.dp, y = chipY.dp - 24.dp)
-                            .size(48.dp)
-                            .shadow(6.dp, CircleShape)
-                            .background(Color.White, CircleShape)
-                            .border(1.5.dp, entity.sourceColor, CircleShape)
+                            .offset(x = chipX.dp - 22.dp, y = chipY.dp - 22.dp)
+                            .size(44.dp)
+                            .shadow(8.dp, CircleShape)
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.96f), CircleShape)
+                            .border(1.5.dp, entity.sourceColor.copy(alpha = 0.85f), CircleShape)
                             .clickable {
                                 try {
                                     // Auto-copy clicked content to clipboard
@@ -3352,19 +3430,19 @@ fun CircleToSearchScreen(
                                     onClose()
                                 } catch (e: Exception) {}
                             },
-                        shape = RoundedCornerShape(12.dp),
-                        color = Color.White.copy(alpha = 0.95f),
-                        tonalElevation = 4.dp,
-                        shadowElevation = 4.dp,
-                        border = androidx.compose.foundation.BorderStroke(1.dp, entity.sourceColor.copy(alpha = 0.3f))
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.96f),
+                        tonalElevation = 6.dp,
+                        shadowElevation = 6.dp,
+                        border = androidx.compose.foundation.BorderStroke(1.dp, entity.sourceColor.copy(alpha = 0.45f))
                     ) {
                         Text(
                             text = entity.text,
                             style = MaterialTheme.typography.labelSmall.copy(
-                                color = entity.sourceColor,
-                                fontWeight = FontWeight.Bold
+                                color = MaterialTheme.colorScheme.onSurface,
+                                fontWeight = FontWeight.SemiBold
                             ),
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
