@@ -45,8 +45,8 @@ android {
         applicationId = "com.ctsnext.app"
         minSdk = 29
         targetSdk = 36
-        versionCode = 200
-        versionName = "2.0"
+        versionCode = 250
+        versionName = "2.5"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         
