@@ -417,7 +417,7 @@ fun CircleToSearchScreen(
 
     // Smooth Google CTS-style sink-to-bottom exit animation
     var isClosing by remember { mutableStateOf(false) }
-    val exitProgress = remember { Animatable(0f) }
+    val exitProgress = remember { androidx.compose.animation.core.Animatable(0f) }
     val triggerSmoothClose: () -> Unit = {
         if (!isClosing) {
             isClosing = true
