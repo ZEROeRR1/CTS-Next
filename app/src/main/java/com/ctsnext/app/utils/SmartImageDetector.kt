@@ -9,10 +9,11 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
- * Pure-Kotlin embedded image/photo boundary detector for single-tap auto-crop.
- * Detects photographs, video thumbnails, and media cards (including inside Android Recents
- * and dark-theme feeds) while rejecting flat UI chrome, empty backgrounds, wallpaper margins,
- * and text-only cards. Zero root, zero external native dependencies.
+ * Pure-Kotlin embedded image/photo boundary detector for tap/hold auto-crop.
+ * Detects photographs, video thumbnails, white-studio product shots, and media cards
+ * (across both dark-theme and light-theme feeds and Android Recents) while rejecting
+ * flat UI chrome, empty backgrounds, wallpaper margins, and text-only cards.
+ * Zero root, zero external native dependencies.
  */
 object SmartImageDetector {
 
@@ -145,7 +146,7 @@ object SmartImageDetector {
         var fx1 = ((best.x1 + 1) * scale).roundToInt().coerceIn(fx0 + 1, fullW)
         var fy1 = ((best.y1 + 1) * scale).roundToInt().coerceIn(fy0 + 1, fullH)
 
-        // Full-resolution edge snap (+/- ceil(scale)+2 px) with dark-aware gradient floor
+        // Full-resolution edge snap (+/- ceil(scale)+2 px)
         val pad = ceil(scale).toInt() + 2
         fy0 = snapHorizontalEdge(bitmap, fy0, fx0, fx1, pad)
         fy1 = snapHorizontalEdge(bitmap, fy1, fx0, fx1, pad)
@@ -183,6 +184,7 @@ object SmartImageDetector {
         val mg: Int,
         val mb: Int,
         val isDark: Boolean,
+        val isLight: Boolean,
     )
 
     private data class GridRect(val x0: Int, val y0: Int, val x1: Int, val y1: Int)
@@ -219,8 +221,14 @@ object SmartImageDetector {
         val mr = median5(g.r[i0], g.r[i1], g.r[i2], g.r[i3], g.r[i4])
         val mg = median5(g.g[i0], g.g[i1], g.g[i2], g.g[i3], g.g[i4])
         val mb = median5(g.b[i0], g.b[i1], g.b[i2], g.b[i3], g.b[i4])
-        val isDark = (mr + mg + mb) < 135
-        val uTol = if (isDark) 14 else 24
+        val lum = mr + mg + mb
+        val isDark = lum < 135
+        val isLight = lum > 600
+        val uTol = when {
+            isDark -> 14
+            isLight -> 16
+            else -> 24
+        }
 
         var uniform = 0
         var sumGx = 0L
@@ -230,7 +238,7 @@ object SmartImageDetector {
             if (dist <= uTol) uniform++
             sumGx += g.gx[idx]
         }
-        return LineStats(uniform.toFloat() / n, sumGx.toFloat() / n, mr, mg, mb, isDark)
+        return LineStats(uniform.toFloat() / n, sumGx.toFloat() / n, mr, mg, mb, isDark, isLight)
     }
 
     private fun colStats(g: WorkGrid, x: Int, y0: Int, y1: Int): LineStats {
@@ -248,8 +256,14 @@ object SmartImageDetector {
         val mr = median5(g.r[i0], g.r[i1], g.r[i2], g.r[i3], g.r[i4])
         val mg = median5(g.g[i0], g.g[i1], g.g[i2], g.g[i3], g.g[i4])
         val mb = median5(g.b[i0], g.b[i1], g.b[i2], g.b[i3], g.b[i4])
-        val isDark = (mr + mg + mb) < 135
-        val uTol = if (isDark) 14 else 24
+        val lum = mr + mg + mb
+        val isDark = lum < 135
+        val isLight = lum > 600
+        val uTol = when {
+            isDark -> 14
+            isLight -> 16
+            else -> 24
+        }
 
         var uniform = 0
         var sumGy = 0L
@@ -259,10 +273,10 @@ object SmartImageDetector {
             if (dist <= uTol) uniform++
             sumGy += g.gy[idx]
         }
-        return LineStats(uniform.toFloat() / n, sumGy.toFloat() / n, mr, mg, mb, isDark)
+        return LineStats(uniform.toFloat() / n, sumGy.toFloat() / n, mr, mg, mb, isDark, isLight)
     }
 
-    private fun rowStepFrac(g: WorkGrid, yOut: Int, yIn: Int, x0: Int, x1: Int, darkHint: Boolean): Float {
+    private fun rowStepFrac(g: WorkGrid, yOut: Int, yIn: Int, x0: Int, x1: Int, tightHint: Boolean): Float {
         val span = x1 - x0 + 1
         val trim = min(max(1, (span * 0.08f).toInt()), 10)
         val xa = if (span > 2 * trim + 4) x0 + trim else x0
@@ -270,7 +284,7 @@ object SmartImageDetector {
         val n = xb - xa + 1
         val oOut = yOut * g.sw
         val oIn = yIn * g.sw
-        val sTol = if (darkHint) 12 else 24
+        val sTol = if (tightHint) 12 else 24
         var steps = 0
         for (x in xa..xb) {
             val d = abs(g.r[oOut + x] - g.r[oIn + x]) +
@@ -281,13 +295,13 @@ object SmartImageDetector {
         return steps.toFloat() / n
     }
 
-    private fun colStepFrac(g: WorkGrid, xOut: Int, xIn: Int, y0: Int, y1: Int, darkHint: Boolean): Float {
+    private fun colStepFrac(g: WorkGrid, xOut: Int, xIn: Int, y0: Int, y1: Int, tightHint: Boolean): Float {
         val span = y1 - y0 + 1
         val trim = min(max(1, (span * 0.08f).toInt()), 10)
         val ya = if (span > 2 * trim + 4) y0 + trim else y0
         val yb = if (span > 2 * trim + 4) y1 - trim else y1
         val n = yb - ya + 1
-        val sTol = if (darkHint) 12 else 24
+        val sTol = if (tightHint) 12 else 24
         var steps = 0
         for (y in ya..yb) {
             val rowOff = y * g.sw
@@ -320,13 +334,18 @@ object SmartImageDetector {
 
         while ((stepDir < 0 && pos >= limit) || (stepDir > 0 && pos <= limit)) {
             val st = if (isVertical) rowStats(g, pos, fa, fb) else colStats(g, pos, fa, fb)
-            val gTol = if (st.isDark) 7.5f else 12f
+            val isExtreme = st.isDark || st.isLight
+            val gTol = when {
+                st.isDark -> 7.5f
+                st.isLight -> 8.5f
+                else -> 12f
+            }
             val isFlat = st.uniformFrac >= 0.88f && st.meanGrad <= gTol
             val inPos = if (stepDir < 0) min(start, pos - stepDir * 2) else max(start, pos - stepDir * 2)
             val sf = if (isVertical) {
-                rowStepFrac(g, pos, inPos, fa, fb, st.isDark)
+                rowStepFrac(g, pos, inPos, fa, fb, isExtreme)
             } else {
-                colStepFrac(g, pos, inPos, fa, fb, st.isDark)
+                colStepFrac(g, pos, inPos, fa, fb, isExtreme)
             }
 
             if (!isFlat) {
@@ -338,9 +357,14 @@ object SmartImageDetector {
                 val nextPos = pos + stepDir
                 if (sf >= 0.70f && ((stepDir < 0 && nextPos >= limit) || (stepDir > 0 && nextPos <= limit))) {
                     val ext = if (isVertical) rowStats(g, nextPos, fa, fb) else colStats(g, nextPos, fa, fb)
-                    val extGTol = if (ext.isDark) 9.5f else 16f
+                    val extExtreme = ext.isDark || ext.isLight
+                    val extGTol = when {
+                        ext.isDark -> 9.5f
+                        ext.isLight -> 10.5f
+                        else -> 16f
+                    }
                     if (ext.uniformFrac >= 0.80f && ext.meanGrad <= extGTol &&
-                        (!ext.isDark || g.isScreenBg(ext.mr, ext.mg, ext.mb))
+                        (!extExtreme || g.isScreenBg(ext.mr, ext.mg, ext.mb))
                     ) {
                         return pos - stepDir
                     }
@@ -365,27 +389,40 @@ object SmartImageDetector {
                     if (sawRich && bgRun >= 2) return firstBg - stepDir
                 }
 
-                // B. Dark-theme vignette / studio backdrop / internal shadow bridge
+                // B. Symmetric Dark OR Light/White vignette / studio backdrop / internal band bridge
                 var shouldBridge = false
-                if (st.isDark && !matchesBg && flatRun <= 48) {
-                    var allDarkFlat = true
-                    for (la in 1..48) {
+                val maxLookahead = if (st.isLight) 80 else 48
+                if (isExtreme && !matchesBg && flatRun <= maxLookahead) {
+                    var allSameFlat = true
+                    for (la in 1..maxLookahead) {
                         val pLa = pos + stepDir * la
                         if ((stepDir < 0 && pLa < limit) || (stepDir > 0 && pLa > limit)) {
-                            if (allDarkFlat) shouldBridge = true
+                            if (allSameFlat) shouldBridge = true
                             break
                         }
                         val stLa = if (isVertical) rowStats(g, pLa, fa, fb) else colStats(g, pLa, fa, fb)
-                        if (allDarkFlat && g.isScreenBg(stLa.mr, stLa.mg, stLa.mb) && stLa.uniformFrac >= 0.86f) {
+                        val sameTone = (st.isDark && stLa.isDark) || (st.isLight && stLa.isLight)
+                        if (allSameFlat && g.isScreenBg(stLa.mr, stLa.mg, stLa.mb) && stLa.uniformFrac >= 0.86f) {
                             shouldBridge = true
                             break
                         }
-                        if (stLa.isDark && !g.isScreenBg(stLa.mr, stLa.mg, stLa.mb) &&
+                        // Handle 1-px bilinear anti-aliased transition row between white photo border and dark UI bg
+                        if (allSameFlat && stLa.uniformFrac >= 0.86f) {
+                            val pNext = pLa + stepDir
+                            if ((stepDir < 0 && pNext >= limit) || (stepDir > 0 && pNext <= limit)) {
+                                val stNx = if (isVertical) rowStats(g, pNext, fa, fb) else colStats(g, pNext, fa, fb)
+                                if (g.isScreenBg(stNx.mr, stNx.mg, stNx.mb) && stNx.uniformFrac >= 0.86f) {
+                                    shouldBridge = true
+                                    break
+                                }
+                            }
+                        }
+                        if (sameTone && !g.isScreenBg(stLa.mr, stLa.mg, stLa.mb) &&
                             ((stLa.uniformFrac >= 0.82f && stLa.meanGrad <= 9.5f) || (la == 1 && stLa.uniformFrac >= 0.78f))
                         ) {
                             continue
                         }
-                        allDarkFlat = false
+                        allSameFlat = false
                         val dSame = abs(stLa.mr - st.mr) + abs(stLa.mg - st.mg) + abs(stLa.mb - st.mb)
                         if (dSame >= 24 && !g.isScreenBg(stLa.mr, stLa.mg, stLa.mb) && stLa.uniformFrac < 0.78f) {
                             shouldBridge = true
@@ -401,7 +438,7 @@ object SmartImageDetector {
                 // C. Standard stop conditions
                 if (sf >= 0.48f) return pos - stepDir
                 if (sawRich && flatRun >= 2) return firstFlat - stepDir
-                if (!sawRich && distAnchor >= (if (st.isDark) 18 else 28) && sf >= 0.42f) {
+                if (!sawRich && distAnchor >= (if (isExtreme) 18 else 28) && sf >= 0.42f) {
                     return pos - stepDir
                 }
             }
@@ -472,6 +509,12 @@ object SmartImageDetector {
         if (rh > g.sh * 0.92f) return null
         if (rw * rh > g.sw * g.sh * 0.90f) return null
 
+        var edgeScore = 0f
+        edgeScore += if (y0 > 0) rowStats(g, y0 - 1, x0, x1).uniformFrac else 0.85f
+        edgeScore += if (y1 < g.sh - 1) rowStats(g, y1 + 1, x0, x1).uniformFrac else 0.85f
+        edgeScore += if (x0 > 0) colStats(g, x0 - 1, y0, y1).uniformFrac else 0.85f
+        edgeScore += if (x1 < g.sw - 1) colStats(g, x1 + 1, y0, y1).uniformFrac else 0.85f
+
         // Reject taps on an outer Recents wallpaper strip or completely dead UI margin
         val tapR = 7
         val ty0 = max(y0, g.ty - tapR)
@@ -506,7 +549,7 @@ object SmartImageDetector {
             val colDead = colGxSum.toFloat() / rh <= 1.2f && colGySum.toFloat() / rh <= 1.2f
             val rowDead = rowGxSum.toFloat() / rw <= 1.2f && rowGySum.toFloat() / rw <= 1.2f
             val nearOuterX = g.tx < g.sw * 0.14f || g.tx > g.sw * 0.86f
-            if ((colDead && nearOuterX) || (colDead && rowDead)) {
+            if ((colDead && nearOuterX) || (colDead && rowDead && edgeScore < 3.2f)) {
                 return null
             }
         }
@@ -570,13 +613,9 @@ object SmartImageDetector {
 
         val isImage = (richBins >= 48 && bgModeFrac < 0.48f && smoothGradFrac >= 0.10f) ||
             (richBins >= 20 && smoothGradFrac >= 0.12f && nonFlatFrac >= 0.20f &&
-                (bgModeFrac < 0.65f || (bgModeFrac < 0.80f && richBins >= 28 && chromaFrac >= 0.12f)))
-
-        var edgeScore = 0f
-        edgeScore += if (y0 > 0) rowStats(g, y0 - 1, x0, x1).uniformFrac else 0.85f
-        edgeScore += if (y1 < g.sh - 1) rowStats(g, y1 + 1, x0, x1).uniformFrac else 0.85f
-        edgeScore += if (x0 > 0) colStats(g, x0 - 1, y0, y1).uniformFrac else 0.85f
-        edgeScore += if (x1 < g.sw - 1) colStats(g, x1 + 1, y0, y1).uniformFrac else 0.85f
+                (bgModeFrac < 0.65f || (bgModeFrac < 0.80f && richBins >= 28 && chromaFrac >= 0.12f))) ||
+            (edgeScore >= 3.2f && richBins >= 16 && chromaFrac >= 0.08f &&
+                smoothGradFrac >= 0.08f && bgModeFrac < 0.88f)
 
         return CandidateScore(x0, y0, x1, y1, richBins, edgeScore, isImage)
     }
