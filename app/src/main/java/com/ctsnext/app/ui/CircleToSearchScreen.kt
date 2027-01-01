@@ -2873,10 +2873,10 @@ fun CircleToSearchScreen(
                     val showSearchCta = visualSearchMode == VisualSearchMode.ASK && !isSearching
                     val maxToolbarWidth = (screenWidth - 16.dp).coerceAtLeast(220.dp)
                     val estimatedWidth = when {
-                        hasSelectionText && showSearchCta -> 352.dp
-                        hasSelectionText -> 256.dp
-                        showSearchCta -> 252.dp
-                        else -> 160.dp
+                        hasSelectionText && showSearchCta -> 312.dp
+                        hasSelectionText -> 264.dp
+                        showSearchCta -> 200.dp
+                        else -> 152.dp
                     }.coerceAtMost(maxToolbarWidth)
 
                     var measuredWidthPx by remember(hasSelectionText, showSearchCta) { mutableStateOf(0) }
@@ -3127,31 +3127,27 @@ fun CircleToSearchScreen(
                                     }
                                 )
 
-                                // SEARCH (explicit tap only in Ask mode)
+                                // SEARCH (compact circular magnifying lens — explicit tap only in Ask mode)
                                 if (showSearchCta) {
                                     Spacer(modifier = Modifier.width(4.dp))
-                                    androidx.compose.material3.Button(
+                                    androidx.compose.material3.FilledIconButton(
                                         onClick = {
                                             haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
                                             isSearching = true
                                         },
                                         modifier = Modifier
-                                            .height(42.dp)
+                                            .size(42.dp)
                                             .padding(end = 2.dp),
                                         shape = CircleShape,
-                                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp)
+                                        colors = IconButtonDefaults.filledIconButtonColors(
+                                            containerColor = MaterialTheme.colorScheme.primary,
+                                            contentColor = MaterialTheme.colorScheme.onPrimary
+                                        )
                                     ) {
                                         Icon(
                                             imageVector = Icons.Default.Search,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(4.dp))
-                                        Text(
-                                            stringResource(R.string.action_search_selection),
-                                            maxLines = 1,
-                                            softWrap = false,
-                                            style = MaterialTheme.typography.labelLarge
+                                            contentDescription = stringResource(R.string.action_search_selection),
+                                            modifier = Modifier.size(20.dp)
                                         )
                                     }
                                 }
@@ -3710,10 +3706,10 @@ private fun SelectionMiniDockAction(
     Column(
         modifier = Modifier
             .height(48.dp)
-            .widthIn(min = 46.dp)
+            .widthIn(min = 42.dp)
             .clip(CircleShape)
             .clickable(onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 4.dp),
+            .padding(horizontal = 6.dp, vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
