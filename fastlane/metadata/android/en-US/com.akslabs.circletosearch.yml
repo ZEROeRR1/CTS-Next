@@ -5,15 +5,15 @@ Categories:
   - Browser
   - Internet
 License: GPL-3.0-or-later
-AuthorName: AKS Labs
+AuthorName: CTS Next
 AuthorEmail: akslabs.tech@gmail.com
-SourceCode: https://github.com/AKS-Labs/CircleToSearch
-IssueTracker: https://github.com/AKS-Labs/CircleToSearch/issues
+SourceCode: https://github.com/ZEROeRR1/CTS-Next
+IssueTracker: https://github.com/ZEROeRR1/CTS-Next/issues
 
 AutoName: CircleToSearch
 
 RepoType: git
-Repo: https://github.com/AKS-Labs/CircleToSearch
+Repo: https://github.com/ZEROeRR1/CTS-Next
 
 Builds:
   - versionName: '0.'

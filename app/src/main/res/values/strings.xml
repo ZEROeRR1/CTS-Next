@@ -1,6 +1,6 @@
 <!--
   ~ /*
-  ~  * Copyright (C) 2025 AKS-Labs (original author)
+  ~  * Copyright (C) 2025 CTS Next (original author)
   ~  *
   ~  * This program is free software: you can redistribute it and/or modify
   ~  * it under the terms of the GNU General Public License as published by
@@ -18,7 +18,7 @@
   -->
 
 <resources>
-    <string name="app_name">CTS Extended</string>
+    <string name="app_name">CTS Next</string>
 
     <!-- General -->
     <string name="settings">Settings</string>
@@ -200,7 +200,7 @@
     <string name="qr_action_translate">Translate</string>
 
     <!-- Bottom Sheets -->
-    <string name="title_more_apps">More Apps by AKS-Labs</string>
+    <string name="title_more_apps">More Apps by CTS Next</string>
     <string name="subtitle_explore_projects">Explore our other projects</string>
     <string name="section_our_apps">OUR APPS</string>
     <string name="app_name_pixel_screenshots">Pixel Screenshots</string>
@@ -220,7 +220,7 @@
     <string name="section_choose_payment">CHOOSE PAYMENT METHOD</string>
     <string name="donate_github_sponsors">GitHub Sponsors</string>
     <string name="donate_github_sponsors_subtitle">Little to no fees</string>
-    <string name="donate_upi">UPI (India) codingsenpi@okaxis</string>
+    <string name="donate_upi">UPI (India) ctsnext@okaxis</string>
     <string name="donate_upi_subtitle">Instant \u2022 No fees \u2022 Pay via UPI</string>
     <string name="donate_paypal">PayPal</string>
     <string name="donate_paypal_subtitle" formatted="false">Fixed fee up to 5% \u2022 Conversion loss \u2248 5% per dollar</string>
@@ -339,7 +339,7 @@
 
     <!-- Support / Donate Dialog -->
     <string name="support_title">Help Keep This Project Alive! \u2764\uFE0F</string>
-    <string name="support_body">If you like CTS-Extended and want to support its ongoing development, please consider donating. Your support will help dedicate more time and resources to this project. Thank you!</string>
+    <string name="support_body">If you like CTS Next and want to support its ongoing development, please consider donating. Your support will help dedicate more time and resources to this project. Thank you!</string>
 
     <!-- Friendly Messages -->
     <string name="friendly_msg_1">Ready when you are, boss. What\'s the mission today? &#x1F575;&#xFE0F;&#x200D;&#x2642;&#xFE0F;&#x1F602;</string>
@@ -432,9 +432,9 @@
     <string name="section_behavior">BEHAVIOR</string>
     <string name="about_version">Version</string>
     <string name="about_source_code">Source code</string>
-    <string name="about_source_subtitle">github.com/codingsenpi/CTS-Extended</string>
+    <string name="about_source_subtitle">github.com/ZEROeRR1/CTS-Next</string>
     <string name="about_credits_title">Original author</string>
-    <string name="about_credits_subtitle">AKS-Labs (CircleToSearch)</string>
+    <string name="about_credits_subtitle">CTS Next (CircleToSearch)</string>
     <string name="about_donate_subtitle">Support ongoing development</string>
     <string name="wizard_title">Grant permissions to get started</string>
     <string name="wizard_hint">Grant any one to continue</string>
@@ -477,7 +477,7 @@
     <string name="info_build">Build</string>
     <string name="info_build_debug">Debug</string>
     <string name="info_build_release">Release</string>
-    <string name="info_made_by_akslabs">Original: AKS-Labs • Forked by codingsenpi as CTS-Extended</string>
+    <string name="info_made_by_akslabs">Original: CTS Next • Forked by ctsnext as CTS Next</string>
     <string name="trigger_name_statusbar">Status bar</string>
     <string name="trigger_name_bubble">Bubble</string>
     <string name="trigger_name_assistant">Home button</string>

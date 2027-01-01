@@ -1,6 +1,6 @@
 /*
  *
- *  * Copyright (C) 2025 AKS-Labs (original author)
+ *  * Copyright (C) 2025 CTS Next (original author)
  *  *
  *  * This program is free software: you can redistribute it and/or modify
  *  * it under the terms of the GNU General Public License as published by
@@ -24,7 +24,7 @@ plugins {
 }
 
 android {
-    namespace = "com.akslabs.circletosearch"
+    namespace = "com.ctsnext.app"
     compileSdk {
         version = release(36)
     }
@@ -42,7 +42,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.codingsenpi.ctsextended"
+        applicationId = "com.ctsnext.app"
         minSdk = 29
         targetSdk = 36
         versionCode = 100

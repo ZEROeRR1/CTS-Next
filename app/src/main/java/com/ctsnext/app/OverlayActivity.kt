@@ -1,0 +1,221 @@
+/*
+ *
+ *  * Copyright (C) 2025 CTS Next (original author)
+ *  *
+ *  * This program is free software: you can redistribute it and/or modify
+ *  * it under the terms of the GNU General Public License as published by
+ *  * the Free Software Foundation, either version 3 of the License, or
+ *  * (at your option) any later version.
+ *  *
+ *  * This program is distributed in the hope that it will be useful,
+ *  * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ *  * GNU General Public License for more details.
+ *  *
+ *  * You should have received a copy of the GNU General Public License
+ *  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ *
+ */
+
+package com.ctsnext.app
+
+import android.os.Bundle
+import android.view.WindowManager
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Surface
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.lifecycleScope
+import com.ctsnext.app.data.BitmapRepository
+import com.ctsnext.app.ui.CircleToSearchScreen
+import com.ctsnext.app.ui.theme.CircleToSearchTheme
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+class OverlayActivity : ComponentActivity() {
+
+    companion object {
+        @Volatile
+        var skipNextCacheClear: Boolean = false
+    }
+    
+    private val screenshotBitmap = androidx.compose.runtime.mutableStateOf<android.graphics.Bitmap?>(null)
+    private val searchModeOverride = androidx.compose.runtime.mutableStateOf<Boolean?>(null)
+    private var translateBridge: AssistantTranslateOverlayBridge? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(0))
+        enableEdgeToEdge()
+        super.onCreate(savedInstanceState)
+        android.util.Log.d("CircleToSearch", "OverlayActivity onCreate")
+        
+        // Allow chrome://inspect attachment for diagnosing engine tabs (debug builds only)
+        if (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0) {
+            android.webkit.WebView.setWebContentsDebuggingEnabled(true)
+        }
+
+
+        // Ensure the activity can receive touches and focus properly
+        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL)
+        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN)
+        
+        com.ctsnext.app.AssistSessionService.registerOverlayActivity(this)
+
+        lifecycleScope.launch {
+            BitmapRepository.screenshotFlow.collect { bmp ->
+                if (bmp != null) {
+                    screenshotBitmap.value = bmp
+                }
+            }
+        }
+
+        lifecycleScope.launch {
+            delay(2000)
+            if (screenshotBitmap.value == null && !isFinishing) {
+                android.util.Log.e("CircleToSearch", "Timeout waiting for screenshot, closing OverlayActivity")
+                android.widget.Toast.makeText(
+                    this@OverlayActivity,
+                    getString(R.string.toast_accessibility_permission_needed),
+                    android.widget.Toast.LENGTH_SHORT
+                ).show()
+                finish()
+            }
+        }
+
+        loadScreenshot()
+        updateOverride(intent)
+
+        setContent {
+            CircleToSearchTheme {
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    color = Color.Transparent,
+                    tonalElevation = 0.dp
+                ) {
+                    CircleToSearchScreen(
+                        capturedScreenshot = screenshotBitmap.value,
+                        searchModeOverride = searchModeOverride.value,
+                        onClose = { 
+                            BitmapRepository.clear()
+                            com.ctsnext.app.utils.InstantOcrStore.clear()
+                            finish() 
+                        }
+                    )
+                }
+            }
+        }
+
+        // Activity-hosted translate overlay: reuses the exact same OverlayUI chrome the
+        // accessibility path uses, hosted in this activity's window (no a11y permission
+        // needed for the OCR/translation — only the window type differed).
+        // NOTE: must be created AFTER setContent — setContent installs the ComposeView
+        // via setContentView, which removes any previously added content views (including
+        // the bridge's container), detaching the translate chrome from the window.
+        translateBridge = AssistantTranslateOverlayBridge(this).also { it.start() }
+        AssistantTranslateOverlay.attach(translateBridge!!)
+
+        // Fresh Google/Lens cookie jar each session: run off the main thread after
+        // setContent so CookieManager initialization and flush() never block launch.
+        lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            try {
+                clearGoogleCookies(android.webkit.CookieManager.getInstance())
+                android.util.Log.d("LensDiag", "GOOGLE_COOKIES_CLEARED")
+            } catch (e: Exception) {
+                android.util.Log.e("LensDiag", "cookie clear failed: $e")
+            }
+            // Smart cache sweep: remove stale copied/shared PNGs older than 10 minutes
+            // without ever breaking a recent clipboard paste or active share sheet.
+            runCatching {
+                val cutoff = System.currentTimeMillis() - 10L * 60L * 1000L
+                cacheDir?.listFiles()?.forEach { f ->
+                    if (f.isFile &&
+                        (f.name.startsWith("clipboard_selection_") || f.name.startsWith("selection_")) &&
+                        f.name.endsWith(".png") &&
+                        f.lastModified() < cutoff
+                    ) {
+                        f.delete()
+                    }
+                }
+            }
+        }
+    }
+
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        android.util.Log.d("CircleToSearch", "OverlayActivity onNewIntent - Resetting state")
+        setIntent(intent)
+        
+        // IMMEDIATE NULLING to prevent flash of previous screen
+        screenshotBitmap.value = null
+        searchModeOverride.value = null
+        
+        loadScreenshot()
+        updateOverride(intent)
+    }
+
+    private fun updateOverride(intent: android.content.Intent) {
+        if (intent.hasExtra("EXTRA_SEARCH_MODE_OVERRIDE")) {
+            searchModeOverride.value = intent.getBooleanExtra("EXTRA_SEARCH_MODE_OVERRIDE", false)
+        } else {
+            searchModeOverride.value = null
+        }
+    }
+
+    private fun loadScreenshot() {
+        val bitmap = BitmapRepository.getScreenshot()
+        if (bitmap != null) {
+            android.util.Log.d("CircleToSearch", "Bitmap loaded from Repository. Size: ${bitmap.width}x${bitmap.height}")
+            screenshotBitmap.value = bitmap
+        } else {
+            android.util.Log.e("CircleToSearch", "No bitmap in Repository")
+        }
+    }
+    
+    private fun clearGoogleCookies(cm: android.webkit.CookieManager) {
+        val domains = listOf(
+            "https://lens.google.com",
+            "https://www.google.com",
+            "https://google.com",
+            "https://accounts.google.com",
+        )
+        for (url in domains) {
+            val raw = cm.getCookie(url) ?: continue
+            for (pair in raw.split(";")) {
+                val name = pair.substringBefore("=").trim()
+                if (name.isNotEmpty()) {
+                    cm.setCookie(url, "$name=; Max-Age=0; path=/")
+                }
+            }
+        }
+        cm.flush()
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        translateBridge?.let {
+            AssistantTranslateOverlay.detach(it)
+            it.destroy()
+        }
+        translateBridge = null
+        if (isFinishing) {
+            com.ctsnext.app.data.BitmapRepository.clear()
+            com.ctsnext.app.utils.InstantOcrStore.clear()
+            if (skipNextCacheClear) {
+                // Keep copied clipboard image FileProvider URI valid after closing overlay.
+                skipNextCacheClear = false
+            } else {
+                val appCtx = applicationContext
+                kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                    runCatching {
+                        com.ctsnext.app.utils.StorageUtils.clearAppCache(appCtx)
+                    }
+                }
+            }
+        }
+    }
+}

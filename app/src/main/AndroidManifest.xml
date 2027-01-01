@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   ~ /*
-  ~  * Copyright (C) 2025 AKS-Labs (original author)
+  ~  * Copyright (C) 2025 CTS Next (original author)
   ~  *
   ~  * This program is free software: you can redistribute it and/or modify
   ~  * it under the terms of the GNU General Public License as published by
@@ -177,8 +177,8 @@
             android:name=".TriggerReceiver"
             android:exported="true">
             <intent-filter>
-                <action android:name="com.codingsenpi.ctsextended.action.TRIGGER_SEARCH" />
-                <action android:name="com.akslabs.circletosearch.action.TRIGGER_SEARCH" />
+                <action android:name="com.ctsnext.app.action.TRIGGER_SEARCH" />
+                <action android:name="com.ctsnext.app.action.TRIGGER_SEARCH" />
             </intent-filter>
         </receiver>
 
