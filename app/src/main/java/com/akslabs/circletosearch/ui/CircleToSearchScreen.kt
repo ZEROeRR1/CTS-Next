@@ -2953,6 +2953,71 @@ fun CircleToSearchScreen(
                                         }
                                     )
 
+                                    // REGION-ONLY TRANSLATE (translates only the selected crop at its exact screen position)
+                                    SelectionMiniDockAction(
+                                        icon = Icons.Default.Translate,
+                                        label = "Translate",
+                                        onClick = {
+                                            haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                                            val fullBmp = screenshot
+                                            val cropBmp = selectedBitmap
+                                            val regionRect = selectionBitmapRect
+                                            if (fullBmp == null || cropBmp == null || regionRect == null) {
+                                                android.widget.Toast.makeText(
+                                                    context,
+                                                    context.getString(R.string.toast_translate_unavailable),
+                                                    android.widget.Toast.LENGTH_SHORT
+                                                ).show()
+                                                return@SelectionMiniDockAction
+                                            }
+                                            selectionRect = null
+                                            selectedBitmap = null
+                                            isSearching = false
+                                            isSmartImagePickMode = false
+                                            currentPathPoints.clear()
+                                            scope.launch {
+                                                selectionAnim.snapTo(0f)
+                                                val maskedBmp = withContext(Dispatchers.Default) {
+                                                    android.graphics.Bitmap.createBitmap(
+                                                        fullBmp.width,
+                                                        fullBmp.height,
+                                                        android.graphics.Bitmap.Config.ARGB_8888
+                                                    ).apply {
+                                                        val c = android.graphics.Canvas(this)
+                                                        c.drawColor(android.graphics.Color.BLACK)
+                                                        c.drawBitmap(cropBmp, null, regionRect, null)
+                                                    }
+                                                }
+                                                val translatorService = CircleToSearchAccessibilityService.instance
+                                                if (translatorService != null) {
+                                                    isTranslatorMode = true
+                                                    val started = translatorService.translateCapturedScreen(
+                                                        maskedBmp,
+                                                        TRANSLATE_HIDE_DELAY_MS,
+                                                        onClosed = { isTranslatorMode = false }
+                                                    )
+                                                    if (started) return@launch
+                                                    isTranslatorMode = false
+                                                }
+                                                isTranslatorMode = true
+                                                val startedTranslate = com.akslabs.circletosearch.AssistantTranslateOverlay.start(
+                                                    maskedBmp,
+                                                    TRANSLATE_HIDE_DELAY_MS
+                                                ) {
+                                                    isTranslatorMode = false
+                                                }
+                                                if (!startedTranslate) {
+                                                    isTranslatorMode = false
+                                                    android.widget.Toast.makeText(
+                                                        context,
+                                                        context.getString(R.string.toast_translate_unavailable),
+                                                        android.widget.Toast.LENGTH_SHORT
+                                                    ).show()
+                                                }
+                                            }
+                                        }
+                                    )
+
                                     VerticalDivider(
                                         modifier = Modifier
                                             .height(26.dp)
