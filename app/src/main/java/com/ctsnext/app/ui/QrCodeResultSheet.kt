@@ -438,7 +438,7 @@ private fun PlainTextResult(context: Context, result: QrResult.PlainText, onActi
         QrIconBadge(Icons.Default.TextFields)
         Spacer(Modifier.height(10.dp))
         Text(
-            text = ""${result.text}"",
+            text = "\"${result.text}\"",
             style = MaterialTheme.typography.bodySmall.copy(lineHeight = 18.sp),
             maxLines = 3,
             overflow = TextOverflow.Ellipsis,
