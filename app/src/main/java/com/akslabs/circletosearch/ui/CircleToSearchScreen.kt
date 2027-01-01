@@ -851,6 +851,16 @@ fun CircleToSearchScreen(
         }
     }
 
+    fun activateSmartImagePickAndCrop(offset: Offset) {
+        if (!smartImageButtonEnabled || screenshot == null || isTranslatorMode || isEntityExtractMode) return
+        isSmartImagePickMode = true
+        pendingWordTap = null
+        isTextSearchMode = false
+        currentPathPoints.clear()
+        if (wordSelected) wordSelectionClearSignal++
+        handleSmartImagePickTap(offset)
+    }
+
     // Lifecycle reset: When screenshot changes, reset selection and modes
     LaunchedEffect(screenshot) {
         smartImageTapJob?.cancel()
@@ -2126,10 +2136,15 @@ fun CircleToSearchScreen(
                         }
                         .then(
                             if (instantWords == null && screenshot != null && !isEntityExtractMode) {
-                                Modifier.pointerInput(screenshot) {
-                                    detectTapGestures { offset ->
-                                        pendingWordTap = offset
-                                    }
+                                Modifier.pointerInput(screenshot, smartImageButtonEnabled) {
+                                    detectTapGestures(
+                                        onTap = { offset -> pendingWordTap = offset },
+                                        onLongPress = if (smartImageButtonEnabled) {
+                                            { offset -> activateSmartImagePickAndCrop(offset) }
+                                        } else {
+                                            null
+                                        },
+                                    )
                                 }
                             } else {
                                 Modifier
@@ -2160,10 +2175,15 @@ fun CircleToSearchScreen(
                                 clearSelectionSignal = wordSelectionClearSignal,
                                 initialTapOffset = pendingWordTap,
                                 onInitialTapConsumed = { pendingWordTap = null },
-                                longPressDrag = true,
+                                longPressDrag = false,
                                 pendingSelectRegion = pendingWordSelectRegion,
                                 onSelectRegionHandled = { pendingWordSelectRegion = null },
                                 onActionCompleted = { onClose() },
+                                onLongPress = if (smartImageButtonEnabled) {
+                                    { offset -> activateSmartImagePickAndCrop(offset) }
+                                } else {
+                                    null
+                                },
                             )
                         }
                     }
@@ -2759,9 +2779,20 @@ fun CircleToSearchScreen(
                         .fillMaxSize()
                         .zIndex(1900f)
                         .pointerInput(screenshot) {
-                            detectTapGestures { offset ->
-                                handleSmartImagePickTap(offset)
-                            }
+                            detectTapGestures(
+                                onTap = { offset -> handleSmartImagePickTap(offset) },
+                                onLongPress = { offset -> handleSmartImagePickTap(offset) },
+                            )
+                        }
+                        .pointerInput(screenshot) {
+                            // Dragging a blue corner handle resizes the crop box;
+                            // scribbling or drawing anywhere else immediately turns Image Picker OFF and executes the draw/scribble.
+                            detectDragGestures(
+                                onDragStart = { beginCircleDrag(it) },
+                                onDrag = { change, _ -> moveCircleDrag(change) },
+                                onDragEnd = { endCircleDrag() },
+                                onDragCancel = { currentPathPoints.clear() },
+                            )
                         }
                 )
             }
@@ -3291,9 +3322,10 @@ fun CircleToSearchScreen(
                 QrCodeResultSheet(
                     context = context,
                     bitmap = qrScanBitmap,
-                    onDismiss = { 
+                    onDismiss = {
                         showQrSheet = false
                         selectedQrResult = null
+                        onClose()
                     },
                     initialResults = detectedQrCodes,
                     initialPage = if (selectedQrResult != null) detectedQrCodes.indexOf(selectedQrResult!!) else 0
