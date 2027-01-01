@@ -41,6 +41,8 @@ import com.ctsnext.app.data.OverlayConfigurationManager
 import com.ctsnext.app.ui.components.AccessibilityDisclosureDialog
 import com.ctsnext.app.ui.wobblepulldown.isA11yGranted
 import com.ctsnext.app.ui.wobblepulldown.isAssistantGranted
+import androidx.compose.foundation.Image
+import com.ctsnext.app.utils.NativeTriggerController
 import com.ctsnext.app.utils.UIPreferences
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -61,6 +63,7 @@ fun HomeScreen(
 
     var a11yGranted by remember { mutableStateOf(isA11yGranted(context)) }
     var assistantGranted by remember { mutableStateOf(isAssistantGranted(context)) }
+    var nativeOverrideEnabled by remember { mutableStateOf(NativeTriggerController.isNativeOverrideEnabled(context)) }
     var showDisclosure by remember { mutableStateOf(false) }
 
     val bottomEdge = remember { configManager.getBottomEdgeConfig() }
@@ -72,13 +75,14 @@ fun HomeScreen(
     ).any { appPrefs.getBoolean(it, false) }
 
     val bottomEdgeActive = bottomEdge.leftEnabled || bottomEdge.rightEnabled || bottomEdge.midEnabled
-    val isRunning = (a11yGranted && (bottomEdgeActive || statusBar.isEnabled || bubbleEnabled || hwTriggerActive)) || assistantGranted
+    val isRunning = nativeOverrideEnabled || (a11yGranted && (bottomEdgeActive || statusBar.isEnabled || bubbleEnabled || hwTriggerActive)) || assistantGranted
 
     // Periodic check
     LaunchedEffect(Unit) {
         while (true) {
             a11yGranted = isA11yGranted(context)
             assistantGranted = isAssistantGranted(context)
+            nativeOverrideEnabled = NativeTriggerController.isNativeOverrideEnabled(context)
             kotlinx.coroutines.delay(1000)
         }
     }
@@ -91,6 +95,13 @@ fun HomeScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
+                        Image(
+                            painter = painterResource(id = R.drawable.cts_next_logo),
+                            contentDescription = null,
+                            modifier = Modifier
+                                .size(28.dp)
+                                .clip(CircleShape)
+                        )
                         Text(
                             text = stringResource(R.string.app_name),
                             style = MaterialTheme.typography.titleLarge.copy(
@@ -132,7 +143,7 @@ fun HomeScreen(
             // ── 1. Hero Status Card (Static, non-blinking, minimal) ────────
             ServiceStatusCard(
                 isRunning = isRunning,
-                a11yGranted = a11yGranted,
+                a11yGranted = a11yGranted || nativeOverrideEnabled,
                 onGrantPermission = { showDisclosure = true },
                 onLaunchOverlay = {
                     if (CircleToSearchAccessibilityService.instance != null) {
@@ -155,7 +166,7 @@ fun HomeScreen(
             )
 
             Surface(
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(24.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
                 modifier = Modifier.fillMaxWidth()
@@ -220,7 +231,7 @@ fun HomeScreen(
                             .fillMaxWidth()
                             .clickable {
                                 runCatching {
-                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/ctsnext/HyperCTS-Bridge")))
+                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/codingsenpi/HyperCTS-Bridge")))
                                 }
                             }
                             .padding(horizontal = 16.dp, vertical = 14.dp),
@@ -265,12 +276,20 @@ fun HomeScreen(
             )
 
             Surface(
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(24.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column {
+                    TriggerSummaryRow(
+                        icon = Icons.Default.Assistant,
+                        title = "Native CTS Trigger (LSPosed)",
+                        active = nativeOverrideEnabled,
+                        statusText = if (nativeOverrideEnabled) stringResource(R.string.status_on) else stringResource(R.string.status_off),
+                        onClick = { onNavigateToTab(1) }
+                    )
+                    HorizontalDivider(modifier = Modifier.padding(start = 56.dp), thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
                     TriggerSummaryRow(
                         icon = Icons.Default.TouchApp,
                         title = stringResource(R.string.home_bottom_edge_title),
@@ -343,7 +362,7 @@ private fun ServiceStatusCard(
     }
 
     Surface(
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(24.dp),
         color = containerColor,
         border = BorderStroke(
             1.dp,
@@ -438,7 +457,7 @@ private fun TriggerSummaryRow(
             modifier = Modifier.weight(1f)
         )
         Surface(
-            shape = RoundedCornerShape(8.dp),
+            shape = CircleShape,
             color = if (active) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh
         ) {
             Text(

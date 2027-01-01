@@ -29,7 +29,12 @@ import androidx.compose.ui.unit.sp
 import com.ctsnext.app.R
 import com.ctsnext.app.ui.components.DonateBottomSheet
 import com.ctsnext.app.utils.UIPreferences
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import dev.davidv.translator.MainActivity as TranslatorMainActivity
+import dev.davidv.translator.TranslatorApplication
+import dev.davidv.translator.languageNameComparator
+import dev.davidv.translator.localizedName
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -43,6 +48,23 @@ fun AboutSettingsScreen(
     var showFriendlyMessages by remember { mutableStateOf(uiPreferences.isShowFriendlyMessages()) }
     var hapticsEnabled by remember { mutableStateOf(appPrefs.getBoolean("haptics_enabled", true)) }
     var showDonateSheet by remember { mutableStateOf(false) }
+    var defaultTranslateLangCode by remember {
+        mutableStateOf(appPrefs.getString("default_translate_target_lang", "") ?: "")
+    }
+    var showTranslateLangDialog by remember { mutableStateOf(false) }
+    val availableTranslateLanguages = remember(context) {
+        val app = context.applicationContext as? TranslatorApplication
+        val catalog = runCatching { app?.languageCatalog }.getOrNull()
+        catalog?.languageRows
+            ?.map { it.language }
+            ?.sortedWith(compareBy(languageNameComparator()) { it.localizedName() })
+            ?: emptyList()
+    }
+    val selectedTranslateLangLabel = remember(defaultTranslateLangCode, availableTranslateLanguages) {
+        if (defaultTranslateLangCode.isBlank()) "App default"
+        else availableTranslateLanguages.find { it.code == defaultTranslateLangCode }?.localizedName()
+            ?: defaultTranslateLangCode.uppercase()
+    }
 
     val versionName = remember(context) {
         runCatching {
@@ -87,7 +109,7 @@ fun AboutSettingsScreen(
             )
 
             Surface(
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(24.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
                 modifier = Modifier.fillMaxWidth()
@@ -122,6 +144,34 @@ fun AboutSettingsScreen(
                                 hapticsEnabled = it
                                 appPrefs.edit().putBoolean("haptics_enabled", it).apply()
                             }
+                        )
+                    }
+
+                    HorizontalDivider(modifier = Modifier.padding(start = 56.dp), thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { showTranslateLangDialog = true }
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            Icons.Default.Language,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(24.dp)
+                        )
+                        Spacer(modifier = Modifier.width(16.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Default translation language", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                            Text(selectedTranslateLangLabel, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowForwardIos,
+                            contentDescription = null,
+                            modifier = Modifier.size(14.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
                         )
                     }
 
@@ -168,7 +218,7 @@ fun AboutSettingsScreen(
             )
 
             Surface(
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(24.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
                 modifier = Modifier.fillMaxWidth()
@@ -187,7 +237,7 @@ fun AboutSettingsScreen(
                     OutlinedButton(
                         onClick = {
                             runCatching {
-                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/ctsnext/HyperCTS-Bridge")))
+                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/codingsenpi/HyperCTS-Bridge")))
                             }
                         },
                         shape = RoundedCornerShape(10.dp)
@@ -208,7 +258,7 @@ fun AboutSettingsScreen(
             )
 
             Surface(
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(24.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
                 modifier = Modifier.fillMaxWidth()
@@ -221,7 +271,7 @@ fun AboutSettingsScreen(
                     ) {
                         Surface(
                             modifier = Modifier.size(48.dp),
-                            shape = RoundedCornerShape(12.dp),
+                            shape = CircleShape,
                             color = MaterialTheme.colorScheme.surfaceContainerHigh
                         ) {
                             Image(
@@ -264,10 +314,10 @@ fun AboutSettingsScreen(
                     AboutLinkRow(
                         icon = Icons.Default.Info,
                         title = stringResource(R.string.about_credits_title),
-                        subtitle = "Forked from ZEROeRR1/CTS-Next",
+                        subtitle = "Forked from CTS-Extended (AKS-Labs/CircleToSearch)",
                         onClick = {
                             runCatching {
-                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/ZEROeRR1/CTS-Next")))
+                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/codingsenpi/CTS-Extended")))
                             }
                         }
                     )
@@ -286,6 +336,54 @@ fun AboutSettingsScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
         }
+    }
+
+    if (showTranslateLangDialog) {
+        AlertDialog(
+            onDismissRequest = { showTranslateLangDialog = false },
+            title = { Text("Default translation language") },
+            text = {
+                LazyColumn(modifier = Modifier.heightIn(max = 360.dp)) {
+                    item {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    defaultTranslateLangCode = ""
+                                    appPrefs.edit().remove("default_translate_target_lang").apply()
+                                    showTranslateLangDialog = false
+                                }
+                                .padding(vertical = 12.dp, horizontal = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(selected = defaultTranslateLangCode.isBlank(), onClick = null)
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Text("App default", style = MaterialTheme.typography.bodyLarge)
+                        }
+                    }
+                    items(availableTranslateLanguages) { lang ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    defaultTranslateLangCode = lang.code
+                                    appPrefs.edit().putString("default_translate_target_lang", lang.code).apply()
+                                    showTranslateLangDialog = false
+                                }
+                                .padding(vertical = 10.dp, horizontal = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(selected = lang.code == defaultTranslateLangCode, onClick = null)
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Text(lang.localizedName(), style = MaterialTheme.typography.bodyLarge)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showTranslateLangDialog = false }) { Text("Close") }
+            }
+        )
     }
 
     if (showDonateSheet) {
