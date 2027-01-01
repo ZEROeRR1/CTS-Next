@@ -34,6 +34,7 @@ OLD_PACKAGES = [
 
 SKIP_DIRS = {
     ".git",
+    ".github",
     ".gradle",
     ".idea",
     "build",
