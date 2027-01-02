@@ -974,6 +974,7 @@ fun CircleToSearchScreen(
                     .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
             )
         }
+        triggerSmoothClose()
     }
 
     fun shareWebUrl(url: String) {
@@ -1646,10 +1647,17 @@ fun CircleToSearchScreen(
                     )
                 }
 
-                // Tabs - Polished UI
+                // Tabs + Open in Browser action
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(end = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                 ScrollableTabRow(
                     selectedTabIndex = activeEngines.indexOf(selectedEngine).coerceAtLeast(0),
-                    edgePadding = 16.dp,
+                    modifier = Modifier.weight(1f),
+                    edgePadding = 12.dp,
                     containerColor = Color.Transparent,
                     contentColor = if (isDarkMode) Color.White else MaterialTheme.colorScheme.onSurface,
                     divider = {},
@@ -1711,6 +1719,45 @@ fun CircleToSearchScreen(
                             }
                         )
                     }
+                }
+                Spacer(modifier = Modifier.width(6.dp))
+                IconButton(
+                    onClick = {
+                        val currentUrl = webViews[selectedEngine]?.url
+                        if (!currentUrl.isNullOrBlank() && (currentUrl.startsWith("http://") || currentUrl.startsWith("https://"))) {
+                            runCatching {
+                                val browserIntent = android.content.Intent(
+                                    android.content.Intent.ACTION_VIEW,
+                                    android.net.Uri.parse(currentUrl)
+                                ).apply {
+                                    addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                                }
+                                context.startActivity(browserIntent)
+                            }
+                            triggerSmoothClose()
+                        }
+                    },
+                    modifier = Modifier
+                        .size(36.dp)
+                        .background(
+                            if (isDarkMode) Color(0xFF222226)
+                            else MaterialTheme.colorScheme.surfaceContainerLow,
+                            CircleShape
+                        )
+                        .border(
+                            width = 1.dp,
+                            color = if (isDarkMode) Color.White.copy(alpha = 0.08f)
+                            else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+                            shape = CircleShape
+                        )
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.OpenInNew,
+                        contentDescription = "Open in browser",
+                        tint = if (isDarkMode) Color.White else MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
                 }
 
                 // Reset search state when bitmap changes (new area selected)
@@ -2503,7 +2550,7 @@ fun CircleToSearchScreen(
             // Manual swipe up/down on the bar to dock at top or bottom (zero background detection).
             var dockAtTop by remember { mutableStateOf(false) }
             val topDodgeTravelPx = with(density) {
-                (canvasSizePx.height - 164.dp.toPx()).coerceAtLeast(0f)
+                (canvasSizePx.height - 184.dp.toPx()).coerceAtLeast(0f)
             }
             val bottomBarDodgeOffsetY by androidx.compose.animation.core.animateFloatAsState(
                 targetValue = if (dockAtTop) -topDodgeTravelPx else 0f,
@@ -2532,7 +2579,7 @@ fun CircleToSearchScreen(
                     modifier = Modifier
                         .navigationBarsPadding()
                         .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 12.dp)
+                        .padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 32.dp)
                         .pointerInput(Unit) {
                             var totalDragY = 0f
                             detectVerticalDragGestures(
@@ -2659,7 +2706,7 @@ fun CircleToSearchScreen(
                             Row(
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    .padding(horizontal = 12.dp),
+                                    .padding(horizontal = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Image(
@@ -2669,9 +2716,9 @@ fun CircleToSearchScreen(
                                         .size(24.dp)
                                         .clip(CircleShape)
                                 )
-                                Spacer(modifier = Modifier.width(9.dp))
+                                Spacer(modifier = Modifier.width(8.dp))
                                 Text(
-                                    text = if (isSmartImagePickMode) "Tap a photo" else "Search screen",
+                                    text = if (isSmartImagePickMode) "Tap photo" else "Search",
                                     style = MaterialTheme.typography.bodyMedium.copy(
                                         fontWeight = FontWeight.Medium,
                                         fontSize = 13.5.sp
