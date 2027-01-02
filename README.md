@@ -11,6 +11,7 @@
 ---
 
 ## What's New in CTS Next
+- **Added a very smooth lightweight animation to exit and entry**
 - **Added specific region translate**
 - **performance optimization**
 - **Native search behaviour**
