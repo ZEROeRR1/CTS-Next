@@ -646,6 +646,21 @@ fun CircleToSearchScreen(
             skipHiddenState = false
         )
     )
+    var resultsSheetWasVisible by remember { mutableStateOf(false) }
+    LaunchedEffect(scaffoldState.bottomSheetState.currentValue) {
+        when (scaffoldState.bottomSheetState.currentValue) {
+            androidx.compose.material3.SheetValue.Expanded,
+            androidx.compose.material3.SheetValue.PartiallyExpanded -> {
+                resultsSheetWasVisible = true
+            }
+            androidx.compose.material3.SheetValue.Hidden -> {
+                if (resultsSheetWasVisible) {
+                    resultsSheetWasVisible = false
+                    triggerSmoothClose()
+                }
+            }
+        }
+    }
 
     // Drawing State
     val currentPathPoints = remember { mutableStateListOf<Offset>() }
@@ -1570,10 +1585,6 @@ fun CircleToSearchScreen(
         val currentWebView = webViews[selectedEngine]
         if (currentWebView != null && currentWebView.canGoBack()) {
             currentWebView.goBack()
-        } else if (scaffoldState.bottomSheetState.currentValue == androidx.compose.material3.SheetValue.Expanded) {
-             scope.launch { scaffoldState.bottomSheetState.partialExpand() }
-        } else if (scaffoldState.bottomSheetState.currentValue == androidx.compose.material3.SheetValue.PartiallyExpanded) {
-             scope.launch { scaffoldState.bottomSheetState.hide() }
         } else {
             triggerSmoothClose()
         }
