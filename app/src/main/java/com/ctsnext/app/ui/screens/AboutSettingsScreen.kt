@@ -333,6 +333,26 @@ fun AboutSettingsScreen(
                             }
                         }
                     )
+
+                    HorizontalDivider(modifier = Modifier.padding(start = 56.dp), thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+
+                    // Donate (UPI only)
+                    AboutLinkRow(
+                        icon = Icons.Default.FavoriteBorder,
+                        title = stringResource(R.string.btn_donate),
+                        subtitle = "UPI: gautamkumar3596@okaxis",
+                        onClick = {
+                            val upiId = "gautamkumar3596@okaxis"
+                            val upiUri = Uri.parse("upi://pay?pa=$upiId&pn=CTS%20Next&cu=INR")
+                            runCatching {
+                                context.startActivity(Intent(Intent.ACTION_VIEW, upiUri))
+                            }.onFailure {
+                                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+                                cm?.setPrimaryClip(android.content.ClipData.newPlainText("UPI ID", upiId))
+                                android.widget.Toast.makeText(context, "UPI ID copied: $upiId", android.widget.Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    )
                 }
             }
 
