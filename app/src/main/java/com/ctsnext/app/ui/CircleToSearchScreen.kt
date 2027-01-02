@@ -53,6 +53,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.horizontalScroll
@@ -426,8 +427,8 @@ fun CircleToSearchScreen(
                 exitProgress.animateTo(
                     targetValue = 1f,
                     animationSpec = tween(
-                        durationMillis = 210,
-                        easing = androidx.compose.animation.core.CubicBezierEasing(0.32f, 0f, 0.2f, 1f)
+                        durationMillis = 240,
+                        easing = androidx.compose.animation.core.CubicBezierEasing(0.2f, 0f, 0f, 1f)
                     )
                 )
                 onClose()
@@ -1602,10 +1603,6 @@ fun CircleToSearchScreen(
         modifier = Modifier.graphicsLayer {
             val p = exitProgress.value
             if (p > 0f) {
-                translationY = p * 72.dp.toPx()
-                val s = 1f - (0.025f * p)
-                scaleX = s
-                scaleY = s
                 alpha = (1f - p).coerceIn(0f, 1f)
             }
         },
@@ -2315,10 +2312,7 @@ fun CircleToSearchScreen(
                     initialOffsetY = { -it }, // Commence au-dessus de l'écran (-100%)
                     animationSpec = tween(120, easing = androidx.compose.animation.core.FastOutSlowInEasing)
                 ),
-                exit = androidx.compose.animation.slideOutVertically(
-                    targetOffsetY = { -it },
-                    animationSpec = tween(180, easing = androidx.compose.animation.core.FastOutSlowInEasing)
-                ) + fadeOut(animationSpec = tween(150)),
+                exit = fadeOut(animationSpec = tween(200)),
                 modifier = Modifier.align(Alignment.TopCenter).zIndex(2000f)
             ) {
                 val topButtonBg = Color(0x88141418)
@@ -2506,23 +2500,50 @@ fun CircleToSearchScreen(
             }
 
             // 5. Bottom Bar — Minimalist Material 3 Expressive single-row bar
+            // Manual swipe up/down on the bar to dock at top or bottom (zero background detection).
+            var dockAtTop by remember { mutableStateOf(false) }
+            val topDodgeTravelPx = with(density) {
+                (canvasSizePx.height - 164.dp.toPx()).coerceAtLeast(0f)
+            }
+            val bottomBarDodgeOffsetY by androidx.compose.animation.core.animateFloatAsState(
+                targetValue = if (dockAtTop) -topDodgeTravelPx else 0f,
+                animationSpec = androidx.compose.animation.core.spring(
+                    dampingRatio = 0.85f,
+                    stiffness = 420f
+                ),
+                label = "BottomBarManualDock"
+            )
             androidx.compose.animation.AnimatedVisibility(
                 visible = isUIVisible && !isEntityExtractMode && !isTranslatorMode && !wordSelected,
                 enter = slideInVertically(
                     initialOffsetY = { it },
-                    animationSpec = tween(120, easing = androidx.compose.animation.core.CubicBezierEasing(0f, 0f, 0.2f, 1f))
+                    animationSpec = tween(140, easing = androidx.compose.animation.core.CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f))
                 ) + fadeIn(animationSpec = tween(120)),
                 exit = slideOutVertically(
-                    targetOffsetY = { it },
-                    animationSpec = tween(200, easing = androidx.compose.animation.core.CubicBezierEasing(0.4f, 0f, 1f, 1f))
+                    targetOffsetY = { if (dockAtTop) -it else it },
+                    animationSpec = tween(240, easing = androidx.compose.animation.core.CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f))
                 ) + fadeOut(animationSpec = tween(200)),
-                modifier = Modifier.align(Alignment.BottomCenter).zIndex(2000f)
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .offset { androidx.compose.ui.unit.IntOffset(0, bottomBarDodgeOffsetY.toInt()) }
+                    .zIndex(2000f)
             ) {
                 androidx.compose.material3.Surface(
                     modifier = Modifier
                         .navigationBarsPadding()
                         .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 12.dp),
+                        .padding(horizontal = 12.dp, vertical = 12.dp)
+                        .pointerInput(Unit) {
+                            var totalDragY = 0f
+                            detectVerticalDragGestures(
+                                onDragStart = { totalDragY = 0f },
+                                onVerticalDrag = { _, dragAmount -> totalDragY += dragAmount },
+                                onDragEnd = {
+                                    if (totalDragY < -40f) dockAtTop = true
+                                    else if (totalDragY > 40f) dockAtTop = false
+                                }
+                            )
+                        },
                     shape = CircleShape,
                     color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.96f),
                     shadowElevation = 10.dp,
