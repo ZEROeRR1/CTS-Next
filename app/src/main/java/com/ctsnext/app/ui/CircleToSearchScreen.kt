@@ -1647,17 +1647,10 @@ fun CircleToSearchScreen(
                     )
                 }
 
-                // Tabs + Open in Browser action
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(end = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+                // Tabs - Polished UI
                 ScrollableTabRow(
                     selectedTabIndex = activeEngines.indexOf(selectedEngine).coerceAtLeast(0),
-                    modifier = Modifier.weight(1f),
-                    edgePadding = 12.dp,
+                    edgePadding = 16.dp,
                     containerColor = Color.Transparent,
                     contentColor = if (isDarkMode) Color.White else MaterialTheme.colorScheme.onSurface,
                     divider = {},
@@ -1719,45 +1712,6 @@ fun CircleToSearchScreen(
                             }
                         )
                     }
-                }
-                Spacer(modifier = Modifier.width(6.dp))
-                IconButton(
-                    onClick = {
-                        val currentUrl = webViews[selectedEngine]?.url
-                        if (!currentUrl.isNullOrBlank() && (currentUrl.startsWith("http://") || currentUrl.startsWith("https://"))) {
-                            runCatching {
-                                val browserIntent = android.content.Intent(
-                                    android.content.Intent.ACTION_VIEW,
-                                    android.net.Uri.parse(currentUrl)
-                                ).apply {
-                                    addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-                                }
-                                context.startActivity(browserIntent)
-                            }
-                            triggerSmoothClose()
-                        }
-                    },
-                    modifier = Modifier
-                        .size(36.dp)
-                        .background(
-                            if (isDarkMode) Color(0xFF222226)
-                            else MaterialTheme.colorScheme.surfaceContainerLow,
-                            CircleShape
-                        )
-                        .border(
-                            width = 1.dp,
-                            color = if (isDarkMode) Color.White.copy(alpha = 0.08f)
-                            else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
-                            shape = CircleShape
-                        )
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.OpenInNew,
-                        contentDescription = "Open in browser",
-                        tint = if (isDarkMode) Color.White else MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
                 }
 
                 // Reset search state when bitmap changes (new area selected)
