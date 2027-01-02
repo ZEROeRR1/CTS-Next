@@ -72,9 +72,11 @@ class AssistantTranslateOverlayBridge(
     val translated: Bitmap,
     val words: WordSelection,
     val region: Rect,
+    val translatedText: String = "",
   )
 
   private var lastResult: TranslatedScreen? = null
+  private var copyPillView: android.widget.TextView? = null
   private val surfaceState = SelectionSurfaceState()
   private var ocrReadingOrder: ReadingOrder? = null
   /** Flip-button state outside select mode: showing the original capture instead
@@ -266,6 +268,7 @@ class AssistantTranslateOverlayBridge(
     ui.removeSelectSurface()
     surfaceState.clear()
     lastResult = null
+    hideCopyTranslationPill()
     ui.removeToolbar()
     ui.removeTranslationOverlays()
     ui.dismissMenu()
@@ -396,6 +399,7 @@ class AssistantTranslateOverlayBridge(
       serviceScope.launch { translateRegionBitmap(res.original, res.region) }
       return
     }
+    hideCopyTranslationPill()
     ui.removeTranslationOverlays()
 
     val sourceLang = ocrSourceLanguage()
@@ -428,6 +432,7 @@ class AssistantTranslateOverlayBridge(
     dev.davidv.translator.overlayChrome.OverlayInsets.contentBounds(windowManager)
 
   private fun beginProvidedTranslation(screenshot: Bitmap) {
+    hideCopyTranslationPill()
     ui.removeTranslationOverlays()
 
     val sourceLang = ocrSourceLanguage()
@@ -518,7 +523,13 @@ class AssistantTranslateOverlayBridge(
         sourceWords = result.metadata.sourceWords,
         translatedWords = result.translatedWords,
       )
-    lastResult = TranslatedScreen(original = bitmap, translated = result.correctedBitmap, words = words, region = region)
+    lastResult = TranslatedScreen(
+      original = bitmap,
+      translated = result.correctedBitmap,
+      words = words,
+      region = region,
+      translatedText = result.translatedText,
+    )
     showingOriginal = false
     ui.setFlipActive(false)
     if (selectMode) {
@@ -528,6 +539,11 @@ class AssistantTranslateOverlayBridge(
       }
     } else {
       ui.showBitmapOverlay(result.correctedBitmap, region, tapToCopy = resultTapToCopy)
+    }
+    if (resultTapToCopy && result.translatedText.isNotBlank()) {
+      showCopyTranslationPill(result.translatedText)
+    } else {
+      hideCopyTranslationPill()
     }
   }
 
@@ -550,6 +566,65 @@ class AssistantTranslateOverlayBridge(
 
   private fun syncReadingOrderForSource() {
     if (forcedSourceLanguage?.code != "ja") ocrReadingOrder = null
+  }
+
+  private fun showCopyTranslationPill(translatedText: String) {
+    hideCopyTranslationPill()
+    val density = activity.resources.displayMetrics.density
+    val isNight =
+      (activity.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+        android.content.res.Configuration.UI_MODE_NIGHT_YES
+    val bgColor = if (isNight) 0xF21E1F24.toInt() else 0xF5FFFFFF.toInt()
+    val fgColor = if (isNight) 0xFFF2F2F7.toInt() else 0xFF1C1B1F.toInt()
+    val strokeColor = if (isNight) 0x26FFFFFF else 0x1F000000
+
+    val statusBarHeight = runCatching {
+      val resId = activity.resources.getIdentifier("status_bar_height", "dimen", "android")
+      if (resId > 0) activity.resources.getDimensionPixelSize(resId) else (28 * density).toInt()
+    }.getOrDefault((28 * density).toInt())
+
+    val pill = android.widget.TextView(activity).apply {
+      text = "Copy translation"
+      setTextColor(fgColor)
+      textSize = 13f
+      typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+      gravity = android.view.Gravity.CENTER
+      val padH = (16 * density).toInt()
+      val padV = (9 * density).toInt()
+      setPadding(padH, padV, padH, padV)
+      elevation = 8 * density
+      background = android.graphics.drawable.GradientDrawable().apply {
+        setColor(bgColor)
+        cornerRadius = 999f
+        setStroke((1 * density).toInt().coerceAtLeast(1), strokeColor)
+      }
+      setOnClickListener {
+        val clipboard = activity.getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+        clipboard?.setPrimaryClip(android.content.ClipData.newPlainText("Translated Text", translatedText))
+        android.widget.Toast.makeText(activity, "Translation copied", android.widget.Toast.LENGTH_SHORT).show()
+        deactivate()
+        activity.finish()
+      }
+    }
+
+    val lp = android.widget.FrameLayout.LayoutParams(
+      android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+      android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+      android.view.Gravity.TOP or android.view.Gravity.END,
+    ).apply {
+      topMargin = statusBarHeight + (12 * density).toInt()
+      marginEnd = (16 * density).toInt()
+    }
+    container.addView(pill, lp)
+    pill.bringToFront()
+    copyPillView = pill
+  }
+
+  private fun hideCopyTranslationPill() {
+    copyPillView?.let { pill ->
+      copyPillView = null
+      (pill.parent as? android.view.ViewGroup)?.removeView(pill)
+    }
   }
 
   fun destroy() {
