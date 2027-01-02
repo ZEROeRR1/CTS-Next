@@ -1604,7 +1604,7 @@ fun CircleToSearchScreen(
         modifier = Modifier.graphicsLayer {
             val p = exitProgress.value
             if (p > 0f) {
-                alpha = (1f - p).coerceIn(0f, 1f)
+                alpha = (1f - (p * p)).coerceIn(0f, 1f)
             }
         },
         color = Color.Transparent,
@@ -2518,12 +2518,12 @@ fun CircleToSearchScreen(
                 visible = isUIVisible && !isEntityExtractMode && !isTranslatorMode && !wordSelected,
                 enter = slideInVertically(
                     initialOffsetY = { it },
-                    animationSpec = tween(140, easing = androidx.compose.animation.core.CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f))
-                ) + fadeIn(animationSpec = tween(120)),
+                    animationSpec = tween(200, easing = androidx.compose.animation.core.CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f))
+                ) + fadeIn(animationSpec = tween(140)),
                 exit = slideOutVertically(
                     targetOffsetY = { if (dockAtTop) -it else it },
-                    animationSpec = tween(240, easing = androidx.compose.animation.core.CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f))
-                ) + fadeOut(animationSpec = tween(200)),
+                    animationSpec = tween(200, easing = androidx.compose.animation.core.CubicBezierEasing(0.3f, 0f, 0.8f, 0.15f))
+                ),
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .offset { androidx.compose.ui.unit.IntOffset(0, bottomBarDodgeOffsetY.toInt()) }
