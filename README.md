@@ -12,6 +12,8 @@
 
 ## What's New in CTS Next
 - **Added a very smooth lightweight animation to exit and entry**
+- **Added option to copy translated text**
+- **Move search bar to top & vice versa by swipe up and down on search bar**
 - **Added specific region translate**
 - **performance optimization**
 - **Native search behaviour**
